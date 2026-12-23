@@ -1,1 +1,30 @@
-{"build":1,"live_scan_20261223":{"files":2682233,"folders":559208,"index_ms":10279,"mft_bytes_read":3843555328,"records_in_use":3288679,"records_per_sec":376255,"records_read":3753472,"scan_ms":9976,"total_allocated_bytes":996087791616,"total_ms":20255,"volume_free_bytes":1188573184,"volume_total_bytes":999207989248},"pc_folder":"C:\\Users\\llm_development\\less-retarded-file-manager","project":"less-retarded-file-manager","repo":"not created yet; Penny creates public Penny-Admixture/less-retarded-file-manager empty, then push","status":"build1-live-verified-headless-gui-screenshot-pending","tests":"24/24 ALL PASS on Penny PC"}
+{
+  "build": 1,
+  "commit": "034ecc7ba59c85f945f10eb88bfba36d8991e50e",
+  "live_scan_20261223": {
+    "files": 2682233,
+    "folders": 559208,
+    "index_ms": 10279,
+    "mft_bytes_read": 3843555328,
+    "records_in_use": 3288679,
+    "records_per_sec": 376255,
+    "records_read": 3753472,
+    "scan_ms": 9976,
+    "total_allocated_bytes": 996087791616,
+    "total_ms": 20255,
+    "volume_free_bytes": 1188573184,
+    "volume_total_bytes": 999207989248
+  },
+  "pc_folder": "C:\\Users\\llm_development\\less-retarded-file-manager",
+  "project": "less-retarded-file-manager",
+  "release": "https://github.com/Penny-Admixture/less-retarded-file-manager/releases/tag/v0.1.0",
+  "release_zip_bytes": 66242978,
+  "release_zip_sha256": "bea1caf313e4f8161caa5724024719c4ba8f8c9ae42d320e2d5bb20199e8309e",
+  "repo": "https://github.com/Penny-Admixture/less-retarded-file-manager",
+  "setup_bytes": 66825979,
+  "setup_sha256": "e150798106b8d55a84394c3fac100c0355b9c4b6153bb0e18325c09ea502c622",
+  "status": "v0.1.0-released-house-binary-u-standard",
+  "tests": "MFT ALL PASS; BinaryUpdateTest 33/33 on Penny PC; publish self-contained exit 0; ISCC exit 0; unauthenticated zip download hash verified",
+  "updater": "house template: mandatory SHA256, version compare, rollback, state in LOCALAPPDATA, config override, Inno Penny Admixture group, admin carve-out declared",
+  "version": "0.1.0"
+}
