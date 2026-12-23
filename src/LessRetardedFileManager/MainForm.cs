@@ -15,7 +15,7 @@ namespace LessRetardedFileManager;
 // manager: every tab browses and searches the in-RAM MFT index.
 public sealed class MainForm : Form
 {
-    public const string BuildLabel = "Build 1";
+    public const string BuildLabel = "Build 2";
     public static string WindowTitle =>
         "Less Retarded File Manager v" + BinaryUpdate.CurrentVersion +
         " " + BuildLabel;
@@ -30,7 +30,7 @@ public sealed class MainForm : Form
     private readonly Button _updateButton = new Button();
     private readonly Label _railStats = new Label();
     private readonly ToolTip _tip = new ToolTip();
-    private double _detailsRatio = 0.30;
+    private double _detailsRatio = 0.24;
     private bool _draggingSplitter;
 
     private sealed class TabState
@@ -46,8 +46,9 @@ public sealed class MainForm : Form
     {
         Text = WindowTitle;
         StartPosition = FormStartPosition.CenterScreen;
-        Size = new Size(1440, 860);
-        MinimumSize = new Size(980, 580);
+        Size = new Size(1520, 900);
+        MinimumSize = new Size(1120, 640);
+        AutoScaleMode = AutoScaleMode.Dpi;
         HouseTheme.ApplyGhostShell(this);
         KeyPreview = true;
         KeyDown += MainForm_KeyDown;
@@ -56,7 +57,9 @@ public sealed class MainForm : Form
 
         _tabs.Multiline = true;
         _tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
-        _tabs.BackColor = Color.Fuchsia;
+        _tabs.BackColor = HouseTheme.Wash;
+        _tabs.ItemSize = new Size(176, 38);
+        _tabs.Padding = new Point(14, 5);
         _tabs.ForeColor = Color.White;
         _tabs.Font = HouseTheme.HouseFont(14f);
         _tabs.DrawItem += Tabs_DrawItem;
@@ -107,15 +110,15 @@ public sealed class MainForm : Form
     private void BuildRail()
     {
         _rail.BackColor = HouseTheme.RailOrange;
-        _rail.Width = 132;
+        _rail.Width = 172;
 
         var title = new Label
         {
             Text = "LESS\nRETARDED\nFILE\nMANAGER",
             ForeColor = HouseTheme.RailBlue,
-            Font = HouseTheme.HouseFont(19f),
+            Font = HouseTheme.HouseFont(17f),
             AutoSize = false,
-            Height = 118,
+            Height = 108,
         };
         _rail.Controls.Add(title);
 
@@ -146,11 +149,11 @@ public sealed class MainForm : Form
         _rail.Controls.Add(_drive);
 
         _scanButton.Text = "SCAN";
-        _scanButton.Height = 84;
+        _scanButton.Height = 76;
         _scanButton.FlatStyle = FlatStyle.Flat;
         _scanButton.BackColor = Color.FromArgb(40, 255, 255, 255);
         _scanButton.ForeColor = HouseTheme.RailBlue;
-        _scanButton.Font = HouseTheme.HouseFont(26f);
+        _scanButton.Font = HouseTheme.HouseFont(25f);
         _scanButton.FlatAppearance.BorderColor = HouseTheme.RailBlue;
         _scanButton.FlatAppearance.BorderSize = 2;
         _scanButton.Cursor = Cursors.Hand;
@@ -207,8 +210,9 @@ public sealed class MainForm : Form
 
     private void LayoutShell()
     {
-        int railW = 132;
-        int detailsW = (int)(ClientSize.Width * _detailsRatio);
+        int railW = 172;
+        int detailsW = Math.Clamp(
+            (int)(ClientSize.Width * _detailsRatio), 320, 470);
         int tabsW = ClientSize.Width - railW - detailsW - 6;
         _rail.SetBounds(0, 0, railW, ClientSize.Height);
         _tabs.SetBounds(railW, 0, Math.Max(200, tabsW), ClientSize.Height);
@@ -219,10 +223,10 @@ public sealed class MainForm : Form
         foreach (Control c in _rail.Controls)
         {
             if (c == _updateButton) continue;
-            c.SetBounds(8, y, railW - 16, c.Height);
+            c.SetBounds(12, y, railW - 24, c.Height);
             y += c.Height + 10;
         }
-        _updateButton.SetBounds(8, _rail.Height - 58, railW - 16, 48);
+        _updateButton.SetBounds(12, _rail.Height - 62, railW - 24, 50);
     }
 
     private ExplorerTab? CurrentTab() =>

@@ -9,7 +9,9 @@ namespace LessRetardedFileManager;
 
 // House UI standards transplanted, not invented:
 // - Less Retarded PowerShell MainForm.cs / TerminalControl.cs:
-//   ghost shell TransparencyKey=Fuchsia, Opacity 0.88, wash
+//   ghost shell, wash. Build 2 readability fix: opacity 0.97
+//   over a solid wash, no TransparencyKey see-through soup
+//   (0.88 over busy windows made every label unreadable).
 //   RGB(10,14,20), default fore RGB(159,216,255), ghost outline
 //   RGB(150,150,150), flat buttons wash/white/border-150, DWM
 //   caption 0x0A0E14 with white text.
@@ -69,12 +71,13 @@ public static class HouseTheme
     public static Font MonoFont(float size) =>
         new Font("Consolas", size, FontStyle.Regular);
 
-    // Ghost shell exactly as Less Retarded PowerShell does it.
+    // Ghost shell, readability-tuned: solid wash under a whisper
+    // of transparency. Text must win over whatever is behind.
     public static void ApplyGhostShell(Form form)
     {
-        form.TransparencyKey = Color.Fuchsia;
-        form.BackColor = Color.Fuchsia;
-        form.Opacity = 0.88;
+        form.TransparencyKey = Color.Empty;
+        form.BackColor = Wash;
+        form.Opacity = 0.97;
     }
 
     private const int DwmwaCaptionColor = 35;
@@ -102,7 +105,7 @@ public static class HouseTheme
         {
             Text = text,
             FlatStyle = FlatStyle.Flat,
-            BackColor = Wash,
+            BackColor = Panel,
             ForeColor = Color.White,
             Font = HouseFont(fontSize),
             TabStop = false,

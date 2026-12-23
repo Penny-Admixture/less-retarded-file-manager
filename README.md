@@ -21,7 +21,7 @@ containing folder.
 
 ## Install (Elliott, no build environment)
 
-Download LessRetardedFileManager-Setup-v0.1.0.exe from GitHub
+Download LessRetardedFileManager-Setup-v0.1.1.exe from GitHub
 Releases and run it, or unzip the portable zip and run
 install.bat. Installs per-user, Start Menu group "Penny
 Admixture", optional Desktop shortcut. SmartScreen may warn
@@ -63,8 +63,10 @@ size with zero allocated clusters.
 
 ## House UI
 
-Ghost shell, transparency, wash, and DWM title bar transplanted
-from Less Retarded PowerShell. Orange rail, deep blue, and Big
+Ghost shell, wash, and DWM title bar transplanted from Less
+Retarded PowerShell. Build 2 readability fix: solid wash at
+0.97 opacity, no see-through soup; full-width search row;
+columns share the real list width at any DPI. Orange rail, deep blue, and Big
 Shoulders Stencil Display bundled font from the goose-qt popup.
 Protan-safe accents; labels carry meaning, never color alone.
 

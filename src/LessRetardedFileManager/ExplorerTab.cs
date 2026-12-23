@@ -78,7 +78,8 @@ public sealed class ExplorerTab : UserControl
     private void Build()
     {
         _headline.ForeColor = HouseTheme.Fore;
-        _headline.Font = HouseTheme.HouseFont(30f);
+        _headline.Font = HouseTheme.HouseFont(26f);
+        _headline.TextAlign = ContentAlignment.MiddleLeft;
         _headline.AutoSize = false;
         Controls.Add(_headline);
 
@@ -93,7 +94,7 @@ public sealed class ExplorerTab : UserControl
         Controls.Add(_search);
 
         HouseTheme.StyleTextBox(_extension, 13f);
-        _extension.PlaceholderText = "ext";
+        _extension.PlaceholderText = "ext: mp4";
         _extension.TextChanged += (s, e) => RefreshResults();
         Controls.Add(_extension);
 
@@ -154,11 +155,11 @@ public sealed class ExplorerTab : UserControl
         _results.ForeColor = HouseTheme.Text;
         _results.BorderStyle = BorderStyle.FixedSingle;
         _results.Font = HouseTheme.MonoFont(10.5f);
-        _results.Columns.Add("Name", 300);
-        _results.Columns.Add("Size on disk", 120);
-        _results.Columns.Add("Logical", 110);
-        _results.Columns.Add("Modified", 140);
-        _results.Columns.Add("Path", 520);
+        _results.Columns.Add("Name", 340);
+        _results.Columns.Add("Size on disk", 130);
+        _results.Columns.Add("Logical", 120);
+        _results.Columns.Add("Modified", 150);
+        _results.Columns.Add("Path", 560);
         _results.RetrieveVirtualItem += (s, e) =>
         {
             Entry entry = _shown[e.ItemIndex];
@@ -209,7 +210,8 @@ public sealed class ExplorerTab : UserControl
         Controls.Add(_results);
 
         _mapLabel.ForeColor = HouseTheme.Amber;
-        _mapLabel.Font = HouseTheme.HouseFont(14f);
+        _mapLabel.Font = HouseTheme.HouseFont(13f);
+        _mapLabel.TextAlign = ContentAlignment.MiddleLeft;
         _mapLabel.AutoSize = false;
         _mapLabel.Text = "SIZE MAP";
         Controls.Add(_mapLabel);
@@ -226,29 +228,48 @@ public sealed class ExplorerTab : UserControl
 
     private void LayoutTab()
     {
-        int pad = 14;
-        int w = Math.Max(200, Width - pad * 2);
-        _headline.SetBounds(pad, 4, w, 42);
-        _stats.SetBounds(pad, 48, w, 40);
-        _search.SetBounds(pad, 92, Math.Max(160, w - 560), 36);
-        _extension.SetBounds(pad + w - 552, 92, 64, 36);
-        _minSize.SetBounds(pad + w - 480, 92, 116, 36);
-        _sort.SetBounds(pad + w - 356, 92, 126, 36);
-        _scopeHere.SetBounds(pad + w - 222, 98, 140, 24);
-        _topFiles.SetBounds(pad + w - 76, 92, 76, 17);
-        _topFolders.SetBounds(pad + w - 76, 111, 76, 17);
+        int pad = 16;
+        int w = Math.Max(240, Width - pad * 2);
+        _headline.SetBounds(pad, 8, w, 52);
+        _stats.SetBounds(pad, 62, w, 42);
+        // Search gets its own full row; filters get theirs. No
+        // placeholder ever fights a path for the same pixels.
+        _search.SetBounds(pad, 108, w, 38);
+        int fy = 152;
+        _extension.SetBounds(pad, fy, 110, 34);
+        _minSize.SetBounds(pad + 118, fy, 132, 34);
+        _sort.SetBounds(pad + 258, fy, 150, 34);
+        _scopeHere.SetBounds(pad + 420, fy + 6, 170, 24);
+        _topFiles.SetBounds(pad + w - 252, fy, 122, 34);
+        _topFolders.SetBounds(pad + w - 122, fy, 122, 34);
 
-        _backButton.SetBounds(pad, 134, 36, 30);
-        _forwardButton.SetBounds(pad + 40, 134, 36, 30);
-        _upButton.SetBounds(pad + 80, 134, 48, 30);
-        _crumbs.SetBounds(pad + 136, 134, w - 136, 30);
+        _backButton.SetBounds(pad, 194, 42, 32);
+        _forwardButton.SetBounds(pad + 46, 194, 42, 32);
+        _upButton.SetBounds(pad + 92, 194, 56, 32);
+        _crumbs.SetBounds(pad + 156, 194, Math.Max(80, w - 156), 32);
 
-        int listY = 170;
-        int listH = Math.Max(120, (Height - listY - 40) * 55 / 100);
+        int listY = 234;
+        int listH = Math.Max(110, (Height - listY - 52) * 55 / 100);
         _results.SetBounds(pad, listY, w, listH);
-        _mapLabel.SetBounds(pad, listY + listH + 4, w, 22);
-        _treemap.SetBounds(pad, listY + listH + 28, w,
-            Math.Max(70, Height - listY - listH - 40));
+        LayoutColumns(w);
+        _mapLabel.SetBounds(pad, listY + listH + 6, w, 26);
+        _treemap.SetBounds(pad, listY + listH + 36, w,
+            Math.Max(60, Height - listY - listH - 52));
+    }
+
+    // Columns share the real list width; headers never truncate
+    // to Siz.../Lo.../Modi... at any window size or DPI.
+    private void LayoutColumns(int w)
+    {
+        if (_results.Columns.Count < 5) return;
+        int inner = Math.Max(320, w - 24);
+        _results.Columns[0].Width = inner * 30 / 100;
+        _results.Columns[1].Width = inner * 13 / 100;
+        _results.Columns[2].Width = inner * 12 / 100;
+        _results.Columns[3].Width = inner * 15 / 100;
+        _results.Columns[4].Width = inner -
+            _results.Columns[0].Width - _results.Columns[1].Width -
+            _results.Columns[2].Width - _results.Columns[3].Width;
     }
 
     public async Task ScanAsync(Action<string> railStats)

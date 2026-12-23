@@ -24,6 +24,8 @@ public sealed class DetailsPane : Panel
     {
         BackColor = HouseTheme.Wash;
         _title.Font = HouseTheme.HouseFont(15f);
+        _title.TextAlign = ContentAlignment.MiddleLeft;
+        _title.Padding = new Padding(12, 0, 8, 0);
         _title.AutoSize = false;
         _title.Text = "DETAILS";
         Controls.Add(_title);
@@ -31,7 +33,7 @@ public sealed class DetailsPane : Panel
         _body.Multiline = true;
         _body.ReadOnly = true;
         _body.ScrollBars = ScrollBars.Vertical;
-        _body.BackColor = HouseTheme.Wash;
+        _body.BackColor = HouseTheme.Panel;
         _body.ForeColor = HouseTheme.Text;
         _body.BorderStyle = BorderStyle.None;
         _body.Font = HouseTheme.MonoFont(10.5f);
@@ -75,11 +77,11 @@ public sealed class DetailsPane : Panel
     {
         int pad = 10;
         int w = Math.Max(120, Width - pad * 2);
-        _title.SetBounds(0, 0, Width, 34);
+        _title.SetBounds(0, 0, Width, 40);
         int picH = _picture.Visible ? Math.Min(260, Height / 3) : 0;
-        _picture.SetBounds(pad, 42, w, picH);
-        _body.SetBounds(pad, 42 + picH + (picH > 0 ? 8 : 0), w,
-            Math.Max(80, Height - 42 - picH - 64));
+        _picture.SetBounds(pad, 50, w, picH);
+        _body.SetBounds(pad, 50 + picH + (picH > 0 ? 8 : 0), w,
+            Math.Max(80, Height - 50 - picH - 72));
         _openButton.SetBounds(pad, Height - 52, w / 2 - 4, 40);
         _copyButton.SetBounds(pad + w / 2 + 4, Height - 52, w / 2 - 4, 40);
     }
@@ -93,7 +95,12 @@ public sealed class DetailsPane : Panel
         if (entry == null)
         {
             _title.Text = "DETAILS";
-            _body.Text = "Select a file or folder.";
+            _body.Text = "Nothing selected yet.\r\n\r\n" +
+                "Scan a drive, then click any file or folder. " +
+                "Its size, path, dates, streams, and a safe " +
+                "preview land here.\r\n\r\n" +
+                "Double-click a folder to dive in. " +
+                "Click a size-map tile to jump.";
             LayoutPane();
             return;
         }
