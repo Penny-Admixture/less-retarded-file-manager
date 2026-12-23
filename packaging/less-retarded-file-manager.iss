@@ -3,7 +3,7 @@
 ; requires administrator at runtime for raw NTFS volume access;
 ; the installer does not need admin to place files.
 #define MyAppName "Less Retarded File Manager"
-#define MyAppVersion "0.1.2"
+#define MyAppVersion "0.1.3"
 #define MyAppPublisher "Penny Admixture"
 #define MyAppExeName "LessRetardedFileManager.exe"
 

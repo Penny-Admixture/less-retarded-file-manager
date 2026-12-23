@@ -10,18 +10,18 @@ namespace LessRetardedFileManager;
 
 // Shell transplanted from Less Retarded PowerShell: ghost window,
 // owner-drawn color tabs that wrap, cluster buttons, notebook
-// side pane repurposed as file details. Orange rail from the
-// goose-qt popup. Search is the superpower inside the file
+// side pane repurposed as file details. Monochrome dark
+// kawaii transparent plum (Penny 2026-12-23). Search is the superpower inside the file
 // manager: every tab browses and searches the in-RAM MFT index.
 public sealed class MainForm : Form
 {
-    public const string BuildLabel = "Build 3";
+    public const string BuildLabel = "Build 4";
     public static string WindowTitle =>
         "Less Retarded File Manager v" + BinaryUpdate.CurrentVersion +
         " " + BuildLabel;
 
     private readonly Panel _rail = new Panel();
-    private readonly TabControl _tabs = new TabControl();
+    private readonly TabControl _tabs = new PlumTabControl();
     private readonly DetailsPane _details = new DetailsPane();
     private readonly Panel _splitter = new Panel();
     private readonly ComboBox _drive = new ComboBox();
@@ -32,12 +32,13 @@ public sealed class MainForm : Form
     private readonly ToolTip _tip = new ToolTip();
     private double _detailsRatio = 0.24;
     private bool _draggingSplitter;
+    private readonly List<Panel> _stripCovers = new List<Panel>();
 
     private sealed class TabState
     {
         public string Drive { get; set; } = "C";
         public string Path { get; set; } = "";
-        public string ColorHex { get; set; } = "#00B0FF";
+        public string ColorHex { get; set; } = "#6D4C9F";
     }
 
     private static string StatePath => AppPaths.StatePath;
@@ -56,12 +57,14 @@ public sealed class MainForm : Form
         BuildRail();
 
         _tabs.Multiline = true;
+        _tabs.Appearance = TabAppearance.FlatButtons;
         _tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
         _tabs.BackColor = HouseTheme.Wash;
         _tabs.ItemSize = new Size(170, 34);
         _tabs.Padding = new Point(14, 5);
-        _tabs.ForeColor = Color.White;
+        _tabs.ForeColor = HouseTheme.Text;
         _tabs.Font = HouseTheme.HouseFont(16f);
+        HouseTheme.Untheme(_tabs);
         _tabs.DrawItem += Tabs_DrawItem;
         _tabs.MouseDown += Tabs_MouseDown;
         _tabs.MouseWheel += (s, e) =>
@@ -73,7 +76,7 @@ public sealed class MainForm : Form
         _tabs.SelectedIndexChanged += (s, e) => SyncDetailsColor();
         Controls.Add(_tabs);
 
-        _splitter.BackColor = Color.FromArgb(90, 90, 90);
+        _splitter.BackColor = HouseTheme.Border;
         _splitter.Cursor = Cursors.VSplit;
         _splitter.MouseDown += (s, e) => _draggingSplitter = true;
         _splitter.MouseUp += (s, e) => _draggingSplitter = false;
@@ -100,6 +103,7 @@ public sealed class MainForm : Form
                 "Less Retarded File Manager");
         _details.Show(null, null);
         LayoutShell();
+        Shown += (s, e) => LayoutShell();
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -115,16 +119,16 @@ public sealed class MainForm : Form
 
         var stripe = new Panel
         {
-            BackColor = HouseTheme.RailOrange,
+            BackColor = HouseTheme.Accent,
             Width = 6,
         };
         stripe.Name = "stripe";
         _rail.Controls.Add(stripe);
         var title = new Label
         {
-            Text = "LESS RETARDED\nFILE MANAGER",
+            Text = "LESS RETARDED\nFILE MANAGER *",
             ForeColor = HouseTheme.Text,
-            Font = HouseTheme.HouseFont(20f),
+            Font = HouseTheme.HouseFont(19f),
             AutoSize = false,
             Height = 84,
         };
@@ -156,13 +160,13 @@ public sealed class MainForm : Form
         _drive.SelectedIndex = 0;
         _rail.Controls.Add(_drive);
 
-        _scanButton.Text = "SCAN";
+        _scanButton.Text = "* SCAN *";
         _scanButton.Height = 54;
         _scanButton.FlatStyle = FlatStyle.Flat;
-        _scanButton.BackColor = HouseTheme.RailOrange;
-        _scanButton.ForeColor = HouseTheme.RailBlue;
+        _scanButton.BackColor = HouseTheme.Accent;
+        _scanButton.ForeColor = HouseTheme.AccentText;
         _scanButton.Font = HouseTheme.HouseFont(24f);
-        _scanButton.FlatAppearance.BorderColor = HouseTheme.RailBlue;
+        _scanButton.FlatAppearance.BorderColor = HouseTheme.AccentText;
         _scanButton.FlatAppearance.BorderSize = 2;
         _scanButton.Cursor = Cursors.Hand;
         _scanButton.Click += async (s, e) =>
@@ -181,7 +185,7 @@ public sealed class MainForm : Form
         _newTabButton.BackColor = HouseTheme.Panel;
         _newTabButton.ForeColor = HouseTheme.Text;
         _newTabButton.Font = HouseTheme.HouseFont(17f);
-        _newTabButton.FlatAppearance.BorderColor = HouseTheme.RailOrange;
+        _newTabButton.FlatAppearance.BorderColor = HouseTheme.Accent;
         _newTabButton.FlatAppearance.BorderSize = 2;
         _newTabButton.Cursor = Cursors.Hand;
         _newTabButton.Click += (s, e) =>
@@ -195,13 +199,13 @@ public sealed class MainForm : Form
         _rail.Controls.Add(_railStats);
 
         bool devMode = SelfUpdate.ResolvedMode() == UpdateMode.Dev;
-        _updateButton.Text = devMode ? "U dev UPDATE" : "U UPDATE";
+        _updateButton.Text = devMode ? "U dev UPDATE" : "* U UPDATE *";
         _updateButton.Height = 48;
         _updateButton.FlatStyle = FlatStyle.Flat;
-        _updateButton.BackColor = HouseTheme.RailOrange;
-        _updateButton.ForeColor = HouseTheme.RailBlue;
+        _updateButton.BackColor = HouseTheme.Accent;
+        _updateButton.ForeColor = HouseTheme.AccentText;
         _updateButton.Font = HouseTheme.HouseFont(19f);
-        _updateButton.FlatAppearance.BorderColor = HouseTheme.Amber;
+        _updateButton.FlatAppearance.BorderColor = HouseTheme.AccentSoft;
         _updateButton.FlatAppearance.BorderSize = 2;
         _updateButton.Cursor = Cursors.Hand;
         _tip.SetToolTip(_updateButton, devMode
@@ -214,6 +218,9 @@ public sealed class MainForm : Form
             SelfUpdate.TryStart(this);
         };
         _rail.Controls.Add(_updateButton);
+        HouseTheme.RoundButton(_scanButton);
+        HouseTheme.RoundButton(_newTabButton);
+        HouseTheme.RoundButton(_updateButton);
         Controls.Add(_rail);
     }
 
@@ -247,6 +254,38 @@ public sealed class MainForm : Form
                 y += 58;
             }
         }
+        UpdateStripCovers();
+    }
+
+    // Plum covers over the native white tab-strip background
+    // right of the tabs on each wrapped row.
+    private void UpdateStripCovers()
+    {
+        var rows = new Dictionary<int, (int Right, int Height)>();
+        for (int i = 0; i < _tabs.TabPages.Count; i++)
+        {
+            Rectangle r = _tabs.GetTabRect(i);
+            if (!rows.TryGetValue(r.Top, out var cur) || r.Right > cur.Right)
+                rows[r.Top] = (r.Right, r.Height);
+        }
+        while (_stripCovers.Count < rows.Count)
+        {
+            var cover = new Panel { BackColor = HouseTheme.Wash };
+            _stripCovers.Add(cover);
+            Controls.Add(cover);
+        }
+        int idx = 0;
+        foreach (var row in rows.OrderBy(kv => kv.Key))
+        {
+            Panel cover = _stripCovers[idx++];
+            cover.Visible = true;
+            cover.SetBounds(_tabs.Left + row.Value.Right, row.Key,
+                Math.Max(0, _tabs.Width - row.Value.Right),
+                row.Value.Height);
+            cover.BringToFront();
+        }
+        for (; idx < _stripCovers.Count; idx++)
+            _stripCovers[idx].Visible = false;
     }
 
     private ExplorerTab? CurrentTab() =>
@@ -312,7 +351,7 @@ public sealed class MainForm : Form
         using (var b = new SolidBrush(fill))
             e.Graphics.FillRectangle(b, rect);
         using (var outline = new Pen(selected
-            ? Color.White : HouseTheme.GhostOutline))
+            ? HouseTheme.AccentSoft : HouseTheme.GhostOutline))
             e.Graphics.DrawRectangle(outline, rect.X, rect.Y,
                 rect.Width - 1, rect.Height - 1);
         TextRenderer.DrawText(e.Graphics, page.Text, e.Font, rect,
@@ -349,7 +388,7 @@ public sealed class MainForm : Form
         var menu = new ContextMenuStrip
         {
             BackColor = HouseTheme.Wash,
-            ForeColor = Color.White,
+            ForeColor = HouseTheme.Text,
         };
         menu.Items.Add("New Tab", null, (s, e) =>
             NewTab(_drive.SelectedItem?.ToString() ?? "C", null));
@@ -359,7 +398,7 @@ public sealed class MainForm : Form
         {
             var item = new ToolStripMenuItem(name)
             {
-                ForeColor = Color.White,
+                ForeColor = HouseTheme.Text,
                 BackColor = TabColors.Parse(hex),
             };
             string captured = hex;
@@ -457,13 +496,14 @@ public sealed class MainForm : Form
                     File.ReadAllText(StatePath));
                 if (states != null && states.Count > 0)
                 {
-                    foreach (TabState s in states)
+                    for (int i = 0; i < states.Count; i++)
                     {
+                        TabState s = states[i];
                         ExplorerTab tab = NewTab(s.Drive,
                             s.Path.Length > 3 ? s.Path : null);
-                        tab.ColorHex = s.ColorHex;
+                        tab.ColorHex = TabColors.Normalize(s.ColorHex, i);
                         if (_tabs.SelectedTab != null)
-                            _tabs.SelectedTab.Tag = s.ColorHex;
+                            _tabs.SelectedTab.Tag = tab.ColorHex;
                     }
                     _tabs.SelectedIndex = 0;
                     SyncDetailsColor();
@@ -473,5 +513,52 @@ public sealed class MainForm : Form
         }
         catch { }
         NewTab("C", null);
+    }
+}
+
+// Tab strip background in plum wash instead of native white.
+public sealed class PlumTabControl : TabControl
+{
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        using var bg = new SolidBrush(HouseTheme.Wash);
+        e.Graphics.FillRectangle(bg, ClientRectangle);
+    }
+
+    // Native tab strip paints white beside the tabs even with
+    // owner-drawn tabs. Repaint every strip pixel not covered
+    // by a tab rect in plum wash.
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (TabPages.Count == 0) return;
+        int stripBottom = DisplayRectangle.Top;
+        using var bg = new SolidBrush(HouseTheme.Wash);
+        for (int y = 0; y < stripBottom; y += 2)
+        {
+            int x = 0;
+            while (x < Width)
+            {
+                bool covered = false;
+                int nextX = Width;
+                for (int i = 0; i < TabPages.Count; i++)
+                {
+                    Rectangle r = GetTabRect(i);
+                    if (y >= r.Top && y < r.Bottom)
+                    {
+                        if (x >= r.Left && x < r.Right)
+                        {
+                            covered = true;
+                            nextX = r.Right;
+                            break;
+                        }
+                        if (r.Left > x) nextX = Math.Min(nextX, r.Left);
+                    }
+                }
+                if (!covered)
+                    e.Graphics.FillRectangle(bg, x, y, nextX - x, 2);
+                x = Math.Max(x + 1, nextX);
+            }
+        }
     }
 }

@@ -19,7 +19,7 @@ public sealed class ExplorerTab : UserControl
         new Dictionary<string, (SearchIndex, ScanStats)>();
 
     public string Drive { get; private set; } = "C";
-    public string ColorHex { get; set; } = "#00B0FF";
+    public string ColorHex { get; set; } = "#6D4C9F";
     public event Action<Entry?>? SelectionChanged;
     public event Action<string>? TitleChanged;
 
@@ -61,7 +61,7 @@ public sealed class ExplorerTab : UserControl
         }
         else
         {
-            _headline.Text = Drive + ": NOT SCANNED YET";
+            _headline.Text = Drive + ": NOT SCANNED YET *";
             _stats.Text = "Hit SCAN on the rail. Whole drive index " +
                           "straight out of the Master File Table.";
         }
@@ -155,6 +155,23 @@ public sealed class ExplorerTab : UserControl
         _results.BackColor = HouseTheme.Panel;
         _results.ForeColor = HouseTheme.Text;
         _results.BorderStyle = BorderStyle.FixedSingle;
+        HouseTheme.Untheme(_results);
+        _results.OwnerDraw = true;
+        _results.DrawColumnHeader += (s, e) =>
+        {
+            using var bg = new SolidBrush(HouseTheme.PanelAlt);
+            e.Graphics.FillRectangle(bg, e.Bounds);
+            using var pen = new Pen(HouseTheme.Border);
+            e.Graphics.DrawRectangle(pen, e.Bounds.X, e.Bounds.Y,
+                e.Bounds.Width - 1, e.Bounds.Height - 1);
+            TextRenderer.DrawText(e.Graphics, e.Header?.Text ?? "",
+                _results.Font, Rectangle.Inflate(e.Bounds, -6, 0),
+                HouseTheme.Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        };
+        _results.DrawItem += (s, e) => e.DrawDefault = true;
+        _results.DrawSubItem += (s, e) => e.DrawDefault = true;
         _results.Font = HouseTheme.MonoFont(10.5f);
         _results.Columns.Add("Name", 340);
         _results.Columns.Add("Size on disk", 130);
@@ -214,7 +231,7 @@ public sealed class ExplorerTab : UserControl
         _mapLabel.Font = HouseTheme.HouseFont(15f);
         _mapLabel.TextAlign = ContentAlignment.MiddleLeft;
         _mapLabel.AutoSize = false;
-        _mapLabel.Text = "SIZE MAP";
+        _mapLabel.Text = "* SIZE MAP *";
         Controls.Add(_mapLabel);
 
         _treemap.TileClicked += entry =>
@@ -263,7 +280,7 @@ public sealed class ExplorerTab : UserControl
     private void LayoutColumns(int w)
     {
         if (_results.Columns.Count < 5) return;
-        int inner = Math.Max(320, w - 24);
+        int inner = Math.Max(320, w - 2);
         _results.Columns[0].Width = inner * 30 / 100;
         _results.Columns[1].Width = inner * 13 / 100;
         _results.Columns[2].Width = inner * 12 / 100;

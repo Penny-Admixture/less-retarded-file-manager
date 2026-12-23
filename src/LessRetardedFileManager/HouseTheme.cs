@@ -7,34 +7,32 @@ using System.Windows.Forms;
 
 namespace LessRetardedFileManager;
 
-// House UI standards transplanted, not invented:
-// - Less Retarded PowerShell MainForm.cs / TerminalControl.cs:
-//   ghost shell, wash. Build 2 readability fix: opacity 0.97
-//   over a solid wash, no TransparencyKey see-through soup
-//   (0.88 over busy windows made every label unreadable).
-//   RGB(10,14,20), default fore RGB(159,216,255), ghost outline
-//   RGB(150,150,150), flat buttons wash/white/border-150, DWM
-//   caption 0x0A0E14 with white text.
-// - goose-qt popup.html: Big Shoulders Stencil Display bundled
-//   font, bg #0d1117, panel #161b22, border #2b3346, text
-//   #d8dee9, muted #8b95a7, orange rail #f0871f with deep blue
-//   #0a2a66 text/border, accent blue #1f6feb.
-// Protan-safe: meaning never carried by red/green alone; accents
-// are orange/blue/cyan/amber with text labels.
+// House style, Penny order 2026-12-23 16:37 EST: monochrome
+// dark kawaii transparent plum, after penny-marie-notes and
+// Immutable Clipboard, slightly less transparent than
+// Clipboard's 70% wash, more like Less Retarded PowerShell.
+// No bright colors, no orange, no tab rainbow. Deep plum
+// wash, pale lavender-grey text (never deep purple text on
+// black, protan rule), muted plum borders, one soft plum
+// accent. Kawaii touches stay tasteful: soft rounded
+// buttons, sparse sparkle glyphs, cute empty states.
 public static class HouseTheme
 {
-    public static readonly Color Wash = Color.FromArgb(10, 14, 20);
-    public static readonly Color Panel = Color.FromArgb(0x16, 0x1B, 0x22);
-    public static readonly Color Border = Color.FromArgb(0x2B, 0x33, 0x46);
-    public static readonly Color Text = Color.FromArgb(0xD8, 0xDE, 0xE9);
-    public static readonly Color Muted = Color.FromArgb(0x8B, 0x95, 0xA7);
-    public static readonly Color Fore = Color.FromArgb(159, 216, 255);
-    public static readonly Color GhostOutline = Color.FromArgb(150, 150, 150);
-    public static readonly Color RailOrange = Color.FromArgb(0xF0, 0x87, 0x1F);
-    public static readonly Color RailBlue = Color.FromArgb(0x0A, 0x2A, 0x66);
-    public static readonly Color AccentBlue = Color.FromArgb(0x1F, 0x6F, 0xEB);
-    public static readonly Color Amber = Color.FromArgb(0xFF, 0xB0, 0x00);
-    public static readonly Color Cyan = Color.FromArgb(0x00, 0xE5, 0xFF);
+    public static readonly Color Wash = Color.FromArgb(0x17, 0x10, 0x1F);
+    public static readonly Color Panel = Color.FromArgb(0x24, 0x18, 0x31);
+    public static readonly Color PanelAlt = Color.FromArgb(0x2E, 0x1F, 0x3F);
+    public static readonly Color Border = Color.FromArgb(0x4A, 0x35, 0x60);
+    public static readonly Color Text = Color.FromArgb(0xE8, 0xDF, 0xF2);
+    public static readonly Color Muted = Color.FromArgb(0xB3, 0xA3, 0xC7);
+    public static readonly Color Fore = Color.FromArgb(0xD9, 0xC7, 0xF2);
+    public static readonly Color GhostOutline = Color.FromArgb(0x6B, 0x55, 0x85);
+    public static readonly Color Accent = Color.FromArgb(0x8E, 0x6F, 0xB8);
+    public static readonly Color AccentSoft = Color.FromArgb(0xA5, 0x8F, 0xC9);
+    public static readonly Color AccentText = Color.FromArgb(0x1D, 0x12, 0x29);
+    // Legacy names kept so call sites compile; all plum now.
+    public static readonly Color AccentBlue = Accent;
+    public static readonly Color Amber = AccentSoft;
+    public static readonly Color Cyan = AccentSoft;
 
     private static PrivateFontCollection? _fonts;
 
@@ -76,13 +74,14 @@ public static class HouseTheme
         new Font("Consolas", size * 1.35f, FontStyle.Regular,
             GraphicsUnit.Pixel);
 
-    // Ghost shell, readability-tuned: solid wash under a whisper
-    // of transparency. Text must win over whatever is behind.
+    // Dark glass plum: 0.88 opacity, slightly less transparent
+    // than Immutable Clipboard's 70% wash, LRP-ghost territory.
+    // Text stays readable over busy windows; no soup.
     public static void ApplyGhostShell(Form form)
     {
         form.TransparencyKey = Color.Empty;
         form.BackColor = Wash;
-        form.Opacity = 1.0;
+        form.Opacity = 0.88;
     }
 
     private const int DwmwaCaptionColor = 35;
@@ -96,9 +95,9 @@ public static class HouseTheme
     {
         try
         {
-            int caption = 0x00140E0A; // RGB(10,14,20) as COLORREF
+            int caption = 0x001F1017; // plum wash as COLORREF
             DwmSetWindowAttribute(form.Handle, DwmwaCaptionColor, ref caption, 4);
-            int text = 0x00FFFFFF;
+            int text = 0x00F2DFE8; // pale lavender
             DwmSetWindowAttribute(form.Handle, DwmwaTextColor, ref text, 4);
         }
         catch { /* older Windows: default caption, app still works */ }
@@ -111,14 +110,53 @@ public static class HouseTheme
             Text = text,
             FlatStyle = FlatStyle.Flat,
             BackColor = Panel,
-            ForeColor = Color.White,
+            ForeColor = Text,
             Font = HouseFont(fontSize),
             TabStop = false,
             Cursor = Cursors.Hand,
         };
-        b.FlatAppearance.BorderColor = GhostOutline;
-        b.FlatAppearance.MouseOverBackColor = Color.FromArgb(42, 52, 68);
+        b.FlatAppearance.BorderColor = Border;
+        b.FlatAppearance.MouseOverBackColor = PanelAlt;
+        RoundButton(b);
         return b;
+    }
+
+    // Kawaii soft corners where WinForms allows: rounded
+    // region on flat buttons, reapplied on resize.
+    public static void RoundButton(Button b)
+    {
+        void Apply()
+        {
+            if (b.Width < 8 || b.Height < 8) return;
+            int r = Math.Min(14, b.Height / 2);
+            using var path = new System.Drawing.Drawing2D.GraphicsPath();
+            path.AddArc(0, 0, r, r, 180, 90);
+            path.AddArc(b.Width - r - 1, 0, r, r, 270, 90);
+            path.AddArc(b.Width - r - 1, b.Height - r - 1, r, r, 0, 90);
+            path.AddArc(0, b.Height - r - 1, r, r, 90, 90);
+            path.CloseFigure();
+            b.Region = new Region(path);
+        }
+        b.Resize += (s, e) => Apply();
+        Apply();
+    }
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetWindowTheme(
+        IntPtr hWnd, string? subAppName, string? subIdList);
+
+    // Native themed faces (tab strip, combo button, checkbox,
+    // scrollbar) paint white over the plum shell. Opting the
+    // control out of visual styles lets BackColor win.
+    public static void Untheme(Control c)
+    {
+        void Apply()
+        {
+            try { SetWindowTheme(c.Handle, "", ""); } catch { }
+            c.Invalidate();
+        }
+        if (c.IsHandleCreated) Apply();
+        c.HandleCreated += (s, e) => Apply();
     }
 
     public static void StyleTextBox(TextBox box, float fontSize = 16f)
@@ -136,5 +174,22 @@ public static class HouseTheme
         combo.FlatStyle = FlatStyle.Flat;
         combo.Font = HouseFont(fontSize);
         combo.DropDownStyle = ComboBoxStyle.DropDownList;
+        // Owner-drawn so no white native combo face survives
+        // the plum shell.
+        Untheme(combo);
+        combo.DrawMode = DrawMode.OwnerDrawFixed;
+        combo.ItemHeight = 24;
+        combo.DrawItem += (s, e) =>
+        {
+            bool selected = (e.State & DrawItemState.Selected) != 0;
+            using var bg = new SolidBrush(selected ? PanelAlt : Panel);
+            e.Graphics.FillRectangle(bg, e.Bounds);
+            string text = e.Index >= 0
+                ? combo.Items[e.Index]?.ToString() ?? "" : combo.Text;
+            TextRenderer.DrawText(e.Graphics, text, combo.Font,
+                Rectangle.Inflate(e.Bounds, -6, 0), Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        };
     }
 }

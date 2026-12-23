@@ -7,21 +7,20 @@ using System.Windows.Forms;
 namespace LessRetardedFileManager;
 
 // Squarified treemap of the biggest children of a folder. Click a
-// tile to drill into that folder. Colors are the house palette:
-// orange, blue, cyan, amber, violet - protan-safe, labels carry
-// the meaning, never color alone.
+// tile to drill into that folder. Monochrome plum shades only
+// (Penny 2026-12-23); labels carry meaning, never color alone.
 public sealed class TreemapControl : Control
 {
     private static readonly Color[] Palette =
     {
-        Color.FromArgb(0xF0, 0x87, 0x1F), // rail orange
-        Color.FromArgb(0x1F, 0x6F, 0xEB), // accent blue
-        Color.FromArgb(0x00, 0xB8, 0xD9), // cyan
-        Color.FromArgb(0xFF, 0xB0, 0x00), // amber
-        Color.FromArgb(0x7B, 0x2F, 0xFF), // violet
-        Color.FromArgb(0x2E, 0xA0, 0x43), // green (labelled, never alone)
-        Color.FromArgb(0xFF, 0x2E, 0x88), // magenta-rose
-        Color.FromArgb(0x58, 0x65, 0xF2), // blurple
+        Color.FromArgb(0x6D, 0x4C, 0x9F),
+        Color.FromArgb(0x7D, 0x5B, 0xA6),
+        Color.FromArgb(0x5B, 0x3A, 0x8E),
+        Color.FromArgb(0x8E, 0x7C, 0xC3),
+        Color.FromArgb(0x4E, 0x35, 0x75),
+        Color.FromArgb(0x9A, 0x86, 0xC8),
+        Color.FromArgb(0x63, 0x44, 0x8F),
+        Color.FromArgb(0xA5, 0x8F, 0xD0),
     };
 
     private sealed class Tile
@@ -132,7 +131,7 @@ public sealed class TreemapControl : Control
             {
                 string label = t.Entry.Name + "\n" + Format.Bytes(t.Entry.TotalAllocated);
                 using Font font = HouseTheme.HouseFont(13f);
-                using var textBrush = new SolidBrush(Color.White);
+                using var textBrush = new SolidBrush(HouseTheme.Text);
                 var textRect = new RectangleF(
                     t.Rect.X + 5, t.Rect.Y + 4, t.Rect.Width - 10, t.Rect.Height - 8);
                 g.DrawString(label, font, textBrush, textRect);
@@ -142,7 +141,7 @@ public sealed class TreemapControl : Control
         {
             using Font font = HouseTheme.HouseFont(17f);
             using var brush = new SolidBrush(HouseTheme.Muted);
-            g.DrawString("SCAN A DRIVE. THE MAP APPEARS HERE.", font, brush, 16, 16);
+            g.DrawString("* SCAN A DRIVE. THE MAP APPEARS HERE. *", font, brush, 16, 16);
         }
     }
 

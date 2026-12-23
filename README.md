@@ -5,6 +5,14 @@ instead of walking folders and asking Windows about every file
 like it is 1997. Search is the superpower inside a file manager replacement. Built to impress Elliott.
 the scan counter is the demo.
 
+Style (Build 4, Penny 2026-12-23): monochrome dark kawaii
+transparent plum, after penny-marie-notes and Immutable
+Clipboard, slightly less transparent than Clipboard (0.88
+opacity, LRP-ghost territory). No bright colors, no tab
+rainbow: deep plum wash, pale lavender-grey text, muted plum
+borders, one soft plum accent, rounded buttons, sparse
+sparkles.
+
 ## Run
 
 Double-click run.bat, or:
@@ -21,7 +29,7 @@ containing folder.
 
 ## Install (Elliott, no build environment)
 
-Download LessRetardedFileManager-Setup-v0.1.2.exe from GitHub
+Download LessRetardedFileManager-Setup-v0.1.3.exe from GitHub
 Releases and run it, or unzip the portable zip and run
 install.bat. Installs per-user, Start Menu group "Penny
 Admixture", optional Desktop shortcut. SmartScreen may warn

@@ -27,7 +27,7 @@ public sealed class DetailsPane : Panel
         _title.TextAlign = ContentAlignment.MiddleLeft;
         _title.Padding = new Padding(12, 0, 8, 0);
         _title.AutoSize = false;
-        _title.Text = "DETAILS";
+        _title.Text = "* DETAILS *";
         Controls.Add(_title);
 
         _body.Multiline = true;
@@ -37,6 +37,7 @@ public sealed class DetailsPane : Panel
         _body.ForeColor = HouseTheme.Text;
         _body.BorderStyle = BorderStyle.None;
         _body.Font = HouseTheme.MonoFont(10.5f);
+        HouseTheme.Untheme(_body);
         Controls.Add(_body);
 
         _picture.SizeMode = PictureBoxSizeMode.Zoom;
@@ -94,8 +95,8 @@ public sealed class DetailsPane : Panel
         _picture.Image = null;
         if (entry == null)
         {
-            _title.Text = "DETAILS";
-            _body.Text = "Nothing selected yet.\r\n\r\n" +
+            _title.Text = "* DETAILS *";
+            _body.Text = "* nothing selected yet *\r\n\r\n" +
                 "Scan a drive, then click any file or folder. " +
                 "Its size, path, dates, streams, and a safe " +
                 "preview land here.\r\n\r\n" +
@@ -183,20 +184,19 @@ public sealed class DetailsPane : Panel
     }
 }
 
-// LRP tab palette, transplanted from AppState.cs TabColors (U25):
-// 7 swatches, selected tab full color, unselected muted toward
-// wash, text flips by luminance.
+// Monochrome plum tab shades (Penny 2026-12-23): no rainbow.
+// Selected tab lighter plum, unselected muted toward wash.
 public static class TabColors
 {
     public static readonly (string Name, string Hex)[] Palette =
     {
-        ("yellow", "#FFD400"),
-        ("sky blue", "#00B0FF"),
-        ("mint", "#69F0AE"),
-        ("lavender", "#B388FF"),
-        ("pink", "#FF7EB6"),
-        ("amber", "#FFAB40"),
-        ("teal", "#00E5CC"),
+        ("plum", "#6D4C9F"),
+        ("mauve", "#7D5BA6"),
+        ("dusty lilac", "#8E7CC3"),
+        ("deep plum", "#5B3A8E"),
+        ("soft violet", "#9A86C8"),
+        ("grape", "#4E3575"),
+        ("pale plum", "#A58FD0"),
     };
 
     public static Color Parse(string? hex)
@@ -207,13 +207,13 @@ public static class TabColors
                 System.Globalization.CultureInfo.InvariantCulture, out int rgb))
             return Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255,
                 rgb & 255);
-        return Color.FromArgb(26, 34, 48);
+        return Color.FromArgb(0x2E, 0x1F, 0x3F);
     }
 
     public static Color TextOn(Color fill)
     {
         double lum = 0.2126 * fill.R + 0.7152 * fill.G + 0.0722 * fill.B;
-        return lum > 140 ? Color.Black : Color.White;
+        return lum > 150 ? HouseTheme.AccentText : HouseTheme.Text;
     }
 
     public static Color Blend(Color a, Color b, double towardB) =>
@@ -221,6 +221,17 @@ public static class TabColors
             (int)(a.R + (b.R - a.R) * towardB),
             (int)(a.G + (b.G - a.G) * towardB),
             (int)(a.B + (b.B - a.B) * towardB));
+
+    // Old rainbow tab colors in saved state migrate to plum
+    // shades; anything already plum stands.
+    public static string Normalize(string? hex, int index)
+    {
+        foreach (var c in Palette)
+            if (string.Equals(c.Hex, hex,
+                StringComparison.OrdinalIgnoreCase))
+                return c.Hex;
+        return Palette[Math.Abs(index) % Palette.Length].Hex;
+    }
 
     public static string PickUnused(
         System.Collections.Generic.IEnumerable<string> used)
