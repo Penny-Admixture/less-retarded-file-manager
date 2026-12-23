@@ -1,6 +1,6 @@
 {
-  "build": 2,
-  "commit": "55641c2",
+  "build": 3,
+  "commit": "bd7e1db",
   "live_scan_20261223": {
     "files": 2682233,
     "folders": 559208,
@@ -17,15 +17,16 @@
   },
   "pc_folder": "C:\\Users\\llm_development\\less-retarded-file-manager",
   "project": "less-retarded-file-manager",
-  "release": "https://github.com/Penny-Admixture/less-retarded-file-manager/releases/tag/v0.1.1",
-  "release_zip_bytes": 66243486,
-  "release_zip_sha256": "0e0916c8235d538eb9a00b9c060d26a599bdf17df4a10922a9d03fbd81427b27",
+  "release": "https://github.com/Penny-Admixture/less-retarded-file-manager/releases/tag/v0.1.2",
+  "release_zip_bytes": 66243833,
+  "release_zip_sha256": "25e09cf85fb35a9ad9d988049bfa17895a5723ac1843957823d5efd45061e2af",
   "repo": "https://github.com/Penny-Admixture/less-retarded-file-manager",
-  "setup_bytes": 66829399,
-  "setup_sha256": "44693df053c5ff602ed0ccd812af44d4d040ce01728f28c614ba94c25d46ab9c",
-  "status": "v0.1.1-build2-ui-readability-released",
-  "tests": "MFT ALL PASS; BinaryUpdateTest 33/33 on Penny PC (twice, incl publish-release); publish exit 0; ISCC exit 0; unauthenticated zip+setup download hashes match digests; GUI screenshot pending mouse active",
+  "setup_bytes": 66828577,
+  "setup_sha256": "6756462aaf446b187719bede91106a2c82b8fb736a73e756dbbeb92a01c4bb25",
+  "status": "v0.1.2-build3-ui-fixed-released",
+  "tests": "MFT ALL PASS; BinaryUpdateTest 33/33 on Penny PC (incl publish-release); publish exit 0; ISCC exit 0; unauthenticated zip download hash matches .sha256 and asset digest; screenshot proof viewed, no clipping",
   "ui_build2": "solid wash 0.97 opacity no TransparencyKey; AutoScale Dpi; rail 172 full labels; headline unclipped; full-width search row + filter row; proportional columns; details 320-470px with instructive empty state; size-map label unclipped",
+  "ui_build3": "pixel-unit fonts (no point/DPI double-scale), AutoScale None, DpiUnaware, opaque wash, dark rail orange stripe, prominent U UPDATE under +TAB, headline 25px, details empty state; proof build3-proof.png viewed clean",
   "updater": "house template: mandatory SHA256, version compare, rollback, state in LOCALAPPDATA, config override, Inno Penny Admixture group, admin carve-out declared",
-  "version": "0.1.1"
+  "version": "0.1.2"
 }
