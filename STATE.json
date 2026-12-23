@@ -1,6 +1,6 @@
 {
-  "build": 1,
-  "commit": "034ecc7ba59c85f945f10eb88bfba36d8991e50e",
+  "build": 2,
+  "commit": "55641c2",
   "live_scan_20261223": {
     "files": 2682233,
     "folders": 559208,
@@ -17,14 +17,15 @@
   },
   "pc_folder": "C:\\Users\\llm_development\\less-retarded-file-manager",
   "project": "less-retarded-file-manager",
-  "release": "https://github.com/Penny-Admixture/less-retarded-file-manager/releases/tag/v0.1.0",
-  "release_zip_bytes": 66242978,
-  "release_zip_sha256": "bea1caf313e4f8161caa5724024719c4ba8f8c9ae42d320e2d5bb20199e8309e",
+  "release": "https://github.com/Penny-Admixture/less-retarded-file-manager/releases/tag/v0.1.1",
+  "release_zip_bytes": 66243486,
+  "release_zip_sha256": "0e0916c8235d538eb9a00b9c060d26a599bdf17df4a10922a9d03fbd81427b27",
   "repo": "https://github.com/Penny-Admixture/less-retarded-file-manager",
-  "setup_bytes": 66825979,
-  "setup_sha256": "e150798106b8d55a84394c3fac100c0355b9c4b6153bb0e18325c09ea502c622",
-  "status": "v0.1.0-released-house-binary-u-standard",
-  "tests": "MFT ALL PASS; BinaryUpdateTest 33/33 on Penny PC; publish self-contained exit 0; ISCC exit 0; unauthenticated zip download hash verified",
+  "setup_bytes": 66829399,
+  "setup_sha256": "44693df053c5ff602ed0ccd812af44d4d040ce01728f28c614ba94c25d46ab9c",
+  "status": "v0.1.1-build2-ui-readability-released",
+  "tests": "MFT ALL PASS; BinaryUpdateTest 33/33 on Penny PC (twice, incl publish-release); publish exit 0; ISCC exit 0; unauthenticated zip+setup download hashes match digests; GUI screenshot pending mouse active",
+  "ui_build2": "solid wash 0.97 opacity no TransparencyKey; AutoScale Dpi; rail 172 full labels; headline unclipped; full-width search row + filter row; proportional columns; details 320-470px with instructive empty state; size-map label unclipped",
   "updater": "house template: mandatory SHA256, version compare, rollback, state in LOCALAPPDATA, config override, Inno Penny Admixture group, admin carve-out declared",
-  "version": "0.1.0"
+  "version": "0.1.1"
 }
