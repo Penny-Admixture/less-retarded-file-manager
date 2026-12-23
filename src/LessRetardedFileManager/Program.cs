@@ -26,11 +26,36 @@ internal static class Program
             return SelfUpdate.RunFromArgs(args);
         if (args.Length > 0 && args[0] == "--binary-update")
             return BinaryUpdate.RunApplyFromArgs(args);
+        if (args.Length > 1 && args[0] == "--screenshot")
+        {
+            ApplicationConfiguration.Initialize();
+            return Screenshot(args[1]);
+        }
         if (args.Length > 0 && args[0].StartsWith("--"))
             return Cli.Run(args);
 
         ApplicationConfiguration.Initialize();
         Application.Run(new MainForm());
+        return 0;
+    }
+
+    // Visual proof mode: render the real window to a PNG and
+    // exit. Used to verify no clipping/overlap before release.
+    private static int Screenshot(string path)
+    {
+        using var form = new MainForm();
+        form.StartPosition = FormStartPosition.Manual;
+        form.Location = new System.Drawing.Point(-32000, -32000);
+        form.Show();
+        Application.DoEvents();
+        System.Threading.Thread.Sleep(600);
+        Application.DoEvents();
+        using var bmp = new System.Drawing.Bitmap(
+            form.Width, form.Height);
+        form.DrawToBitmap(bmp,
+            new System.Drawing.Rectangle(0, 0, form.Width, form.Height));
+        bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        form.Close();
         return 0;
     }
 

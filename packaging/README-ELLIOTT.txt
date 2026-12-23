@@ -8,7 +8,7 @@ instantly. Click treemap tiles to drill into folders. Tabs
 work like Less Retarded PowerShell. Read-only: there is no
 delete button, on purpose.
 
-Install: run LessRetardedFileManager-Setup-v0.1.1.exe, or unzip
+Install: run LessRetardedFileManager-Setup-v0.1.2.exe, or unzip
 the portable zip and run install.bat.
 
 Administrator prompt: expected. Reading the raw drive table

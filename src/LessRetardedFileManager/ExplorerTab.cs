@@ -41,8 +41,8 @@ public sealed class ExplorerTab : UserControl
     private readonly Button _forwardButton = HouseTheme.FlatButton(">");
     private readonly Button _upButton = HouseTheme.FlatButton("UP");
     private readonly Panel _crumbs = new Panel();
-    private readonly Button _topFiles = HouseTheme.FlatButton("TOP FILES");
-    private readonly Button _topFolders = HouseTheme.FlatButton("TOP FOLDERS");
+    private readonly Button _topFiles = HouseTheme.FlatButton("TOP FILES", 13f);
+    private readonly Button _topFolders = HouseTheme.FlatButton("TOP FOLDERS", 13f);
     private readonly ListView _results = new ListView();
     private readonly TreemapControl _treemap = new TreemapControl();
     private readonly Label _mapLabel = new Label();
@@ -78,7 +78,7 @@ public sealed class ExplorerTab : UserControl
     private void Build()
     {
         _headline.ForeColor = HouseTheme.Fore;
-        _headline.Font = HouseTheme.HouseFont(26f);
+        _headline.Font = HouseTheme.HouseFont(25f);
         _headline.TextAlign = ContentAlignment.MiddleLeft;
         _headline.AutoSize = false;
         Controls.Add(_headline);
@@ -86,26 +86,27 @@ public sealed class ExplorerTab : UserControl
         _stats.ForeColor = HouseTheme.Muted;
         _stats.Font = HouseTheme.MonoFont(10.5f);
         _stats.AutoSize = false;
+        _stats.TextAlign = ContentAlignment.TopLeft;
         Controls.Add(_stats);
 
-        HouseTheme.StyleTextBox(_search, 17f);
+        HouseTheme.StyleTextBox(_search, 18f);
         _search.PlaceholderText = "Search filenames. Instant. Ctrl+F";
         _search.TextChanged += (s, e) => RefreshResults();
         Controls.Add(_search);
 
-        HouseTheme.StyleTextBox(_extension, 13f);
+        HouseTheme.StyleTextBox(_extension, 15f);
         _extension.PlaceholderText = "ext: mp4";
         _extension.TextChanged += (s, e) => RefreshResults();
         Controls.Add(_extension);
 
-        HouseTheme.StyleCombo(_minSize, 13f);
+        HouseTheme.StyleCombo(_minSize, 15f);
         _minSize.Items.AddRange(new object[]
             { "any size", ">= 1 MB", ">= 100 MB", ">= 1 GB", ">= 10 GB" });
         _minSize.SelectedIndex = 0;
         _minSize.SelectedIndexChanged += (s, e) => RefreshResults();
         Controls.Add(_minSize);
 
-        HouseTheme.StyleCombo(_sort, 13f);
+        HouseTheme.StyleCombo(_sort, 15f);
         _sort.Items.AddRange(new object[] { "biggest first", "name", "newest" });
         _sort.SelectedIndex = 0;
         _sort.SelectedIndexChanged += (s, e) => RefreshResults();
@@ -113,7 +114,7 @@ public sealed class ExplorerTab : UserControl
 
         _scopeHere.Text = "this folder only";
         _scopeHere.ForeColor = HouseTheme.Text;
-        _scopeHere.Font = HouseTheme.HouseFont(13f);
+        _scopeHere.Font = HouseTheme.HouseFont(15f);
         _scopeHere.AutoSize = true;
         _scopeHere.CheckedChanged += (s, e) => RefreshResults();
         Controls.Add(_scopeHere);
@@ -210,7 +211,7 @@ public sealed class ExplorerTab : UserControl
         Controls.Add(_results);
 
         _mapLabel.ForeColor = HouseTheme.Amber;
-        _mapLabel.Font = HouseTheme.HouseFont(13f);
+        _mapLabel.Font = HouseTheme.HouseFont(15f);
         _mapLabel.TextAlign = ContentAlignment.MiddleLeft;
         _mapLabel.AutoSize = false;
         _mapLabel.Text = "SIZE MAP";
@@ -230,30 +231,30 @@ public sealed class ExplorerTab : UserControl
     {
         int pad = 16;
         int w = Math.Max(240, Width - pad * 2);
-        _headline.SetBounds(pad, 8, w, 52);
-        _stats.SetBounds(pad, 62, w, 42);
+        _headline.SetBounds(pad, 8, w, 36);
+        _stats.SetBounds(pad, 48, w, 38);
         // Search gets its own full row; filters get theirs. No
         // placeholder ever fights a path for the same pixels.
-        _search.SetBounds(pad, 108, w, 38);
-        int fy = 152;
-        _extension.SetBounds(pad, fy, 110, 34);
-        _minSize.SetBounds(pad + 118, fy, 132, 34);
-        _sort.SetBounds(pad + 258, fy, 150, 34);
-        _scopeHere.SetBounds(pad + 420, fy + 6, 170, 24);
-        _topFiles.SetBounds(pad + w - 252, fy, 122, 34);
-        _topFolders.SetBounds(pad + w - 122, fy, 122, 34);
+        _search.SetBounds(pad, 94, w, 36);
+        int fy = 140;
+        _extension.SetBounds(pad, fy, 110, 32);
+        _minSize.SetBounds(pad + 118, fy, 132, 32);
+        _sort.SetBounds(pad + 258, fy, 150, 32);
+        _scopeHere.SetBounds(pad + 420, fy + 4, 180, 24);
+        _topFiles.SetBounds(pad + w - 272, fy, 132, 32);
+        _topFolders.SetBounds(pad + w - 132, fy, 132, 32);
 
-        _backButton.SetBounds(pad, 194, 42, 32);
-        _forwardButton.SetBounds(pad + 46, 194, 42, 32);
-        _upButton.SetBounds(pad + 92, 194, 56, 32);
-        _crumbs.SetBounds(pad + 156, 194, Math.Max(80, w - 156), 32);
+        _backButton.SetBounds(pad, 182, 42, 30);
+        _forwardButton.SetBounds(pad + 46, 182, 42, 30);
+        _upButton.SetBounds(pad + 92, 182, 56, 30);
+        _crumbs.SetBounds(pad + 156, 182, Math.Max(80, w - 156), 30);
 
-        int listY = 234;
+        int listY = 220;
         int listH = Math.Max(110, (Height - listY - 52) * 55 / 100);
         _results.SetBounds(pad, listY, w, listH);
         LayoutColumns(w);
-        _mapLabel.SetBounds(pad, listY + listH + 6, w, 26);
-        _treemap.SetBounds(pad, listY + listH + 36, w,
+        _mapLabel.SetBounds(pad, listY + listH + 6, w, 24);
+        _treemap.SetBounds(pad, listY + listH + 34, w,
             Math.Max(60, Height - listY - listH - 52));
     }
 
@@ -378,7 +379,7 @@ public sealed class ExplorerTab : UserControl
         foreach (Entry e in chain)
         {
             var b = HouseTheme.FlatButton(
-                e == _index.Root ? Drive + ":\\" : e.Name, 12f);
+                e == _index.Root ? Drive + ":\\" : e.Name, 14f);
             b.AutoSize = true;
             b.Height = 28;
             b.Location = new Point(x, 1);

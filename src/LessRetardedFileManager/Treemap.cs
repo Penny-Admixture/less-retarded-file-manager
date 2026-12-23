@@ -131,7 +131,7 @@ public sealed class TreemapControl : Control
             if (t.Rect.Width > 70 && t.Rect.Height > 30)
             {
                 string label = t.Entry.Name + "\n" + Format.Bytes(t.Entry.TotalAllocated);
-                using Font font = HouseTheme.HouseFont(11f);
+                using Font font = HouseTheme.HouseFont(13f);
                 using var textBrush = new SolidBrush(Color.White);
                 var textRect = new RectangleF(
                     t.Rect.X + 5, t.Rect.Y + 4, t.Rect.Width - 10, t.Rect.Height - 8);
@@ -140,7 +140,7 @@ public sealed class TreemapControl : Control
         }
         if (_tiles.Count == 0)
         {
-            using Font font = HouseTheme.HouseFont(16f);
+            using Font font = HouseTheme.HouseFont(17f);
             using var brush = new SolidBrush(HouseTheme.Muted);
             g.DrawString("SCAN A DRIVE. THE MAP APPEARS HERE.", font, brush, 16, 16);
         }

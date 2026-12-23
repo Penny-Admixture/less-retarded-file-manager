@@ -59,17 +59,22 @@ public static class HouseTheme
             foreach (FontFamily family in _fonts.Families)
             {
                 if (family.Name.Contains("Big Shoulders"))
-                    return new Font(family, size,
-                        light ? FontStyle.Regular : FontStyle.Regular);
+                    return new Font(family, size, FontStyle.Regular,
+                        GraphicsUnit.Pixel);
             }
         }
         catch { /* fall through to condensed fallback */ }
-        try { return new Font("Arial Narrow", size, FontStyle.Bold); }
-        catch { return new Font(FontFamily.GenericSansSerif, size, FontStyle.Bold); }
+        try { return new Font("Arial Narrow", size, FontStyle.Bold, GraphicsUnit.Pixel); }
+        catch { return new Font(FontFamily.GenericSansSerif, size, FontStyle.Bold, GraphicsUnit.Pixel); }
     }
 
+    // Build 3: ALL house font sizes are PIXELS, never points.
+    // Point sizes + AutoScaleMode.Dpi double-scaled on Penny's
+    // display: 17pt became ~45px and every label burst its box.
+    // Pixel units render the same at any DPI setting.
     public static Font MonoFont(float size) =>
-        new Font("Consolas", size, FontStyle.Regular);
+        new Font("Consolas", size * 1.35f, FontStyle.Regular,
+            GraphicsUnit.Pixel);
 
     // Ghost shell, readability-tuned: solid wash under a whisper
     // of transparency. Text must win over whatever is behind.
@@ -77,7 +82,7 @@ public static class HouseTheme
     {
         form.TransparencyKey = Color.Empty;
         form.BackColor = Wash;
-        form.Opacity = 0.97;
+        form.Opacity = 1.0;
     }
 
     private const int DwmwaCaptionColor = 35;
@@ -99,7 +104,7 @@ public static class HouseTheme
         catch { /* older Windows: default caption, app still works */ }
     }
 
-    public static Button FlatButton(string text, float fontSize = 13f)
+    public static Button FlatButton(string text, float fontSize = 15f)
     {
         var b = new Button
         {
@@ -116,7 +121,7 @@ public static class HouseTheme
         return b;
     }
 
-    public static void StyleTextBox(TextBox box, float fontSize = 14f)
+    public static void StyleTextBox(TextBox box, float fontSize = 16f)
     {
         box.BackColor = Panel;
         box.ForeColor = Text;
@@ -124,7 +129,7 @@ public static class HouseTheme
         box.Font = HouseFont(fontSize);
     }
 
-    public static void StyleCombo(ComboBox combo, float fontSize = 14f)
+    public static void StyleCombo(ComboBox combo, float fontSize = 15f)
     {
         combo.BackColor = Panel;
         combo.ForeColor = Text;

@@ -15,7 +15,7 @@ namespace LessRetardedFileManager;
 // manager: every tab browses and searches the in-RAM MFT index.
 public sealed class MainForm : Form
 {
-    public const string BuildLabel = "Build 2";
+    public const string BuildLabel = "Build 3";
     public static string WindowTitle =>
         "Less Retarded File Manager v" + BinaryUpdate.CurrentVersion +
         " " + BuildLabel;
@@ -48,7 +48,7 @@ public sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1520, 900);
         MinimumSize = new Size(1120, 640);
-        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleMode = AutoScaleMode.None;
         HouseTheme.ApplyGhostShell(this);
         KeyPreview = true;
         KeyDown += MainForm_KeyDown;
@@ -58,10 +58,10 @@ public sealed class MainForm : Form
         _tabs.Multiline = true;
         _tabs.DrawMode = TabDrawMode.OwnerDrawFixed;
         _tabs.BackColor = HouseTheme.Wash;
-        _tabs.ItemSize = new Size(176, 38);
+        _tabs.ItemSize = new Size(170, 34);
         _tabs.Padding = new Point(14, 5);
         _tabs.ForeColor = Color.White;
-        _tabs.Font = HouseTheme.HouseFont(14f);
+        _tabs.Font = HouseTheme.HouseFont(16f);
         _tabs.DrawItem += Tabs_DrawItem;
         _tabs.MouseDown += Tabs_MouseDown;
         _tabs.MouseWheel += (s, e) =>
@@ -98,6 +98,7 @@ public sealed class MainForm : Form
         if (updateStatus != null)
             Shown += (s, e) => MessageBox.Show(this, updateStatus,
                 "Less Retarded File Manager");
+        _details.Show(null, null);
         LayoutShell();
     }
 
@@ -109,31 +110,38 @@ public sealed class MainForm : Form
 
     private void BuildRail()
     {
-        _rail.BackColor = HouseTheme.RailOrange;
-        _rail.Width = 172;
+        _rail.BackColor = HouseTheme.Wash;
+        _rail.Width = 196;
 
+        var stripe = new Panel
+        {
+            BackColor = HouseTheme.RailOrange,
+            Width = 6,
+        };
+        stripe.Name = "stripe";
+        _rail.Controls.Add(stripe);
         var title = new Label
         {
-            Text = "LESS\nRETARDED\nFILE\nMANAGER",
-            ForeColor = HouseTheme.RailBlue,
-            Font = HouseTheme.HouseFont(17f),
+            Text = "LESS RETARDED\nFILE MANAGER",
+            ForeColor = HouseTheme.Text,
+            Font = HouseTheme.HouseFont(20f),
             AutoSize = false,
-            Height = 108,
+            Height = 84,
         };
         _rail.Controls.Add(title);
 
         var driveLabel = new Label
         {
             Text = "DRIVE",
-            ForeColor = HouseTheme.RailBlue,
-            Font = HouseTheme.HouseFont(13f),
+            ForeColor = HouseTheme.Muted,
+            Font = HouseTheme.HouseFont(14f),
             AutoSize = true,
-            Height = 20,
+            Height = 22,
         };
         _rail.Controls.Add(driveLabel);
 
         HouseTheme.StyleCombo(_drive, 16f);
-        _drive.Height = 34;
+        _drive.Height = 32;
         foreach (DriveInfo d in DriveInfo.GetDrives())
         {
             try
@@ -149,11 +157,11 @@ public sealed class MainForm : Form
         _rail.Controls.Add(_drive);
 
         _scanButton.Text = "SCAN";
-        _scanButton.Height = 76;
+        _scanButton.Height = 54;
         _scanButton.FlatStyle = FlatStyle.Flat;
-        _scanButton.BackColor = Color.FromArgb(40, 255, 255, 255);
+        _scanButton.BackColor = HouseTheme.RailOrange;
         _scanButton.ForeColor = HouseTheme.RailBlue;
-        _scanButton.Font = HouseTheme.HouseFont(25f);
+        _scanButton.Font = HouseTheme.HouseFont(24f);
         _scanButton.FlatAppearance.BorderColor = HouseTheme.RailBlue;
         _scanButton.FlatAppearance.BorderSize = 2;
         _scanButton.Cursor = Cursors.Hand;
@@ -168,31 +176,32 @@ public sealed class MainForm : Form
         _rail.Controls.Add(_scanButton);
 
         _newTabButton.Text = "+ TAB";
-        _newTabButton.Height = 44;
+        _newTabButton.Height = 40;
         _newTabButton.FlatStyle = FlatStyle.Flat;
-        _newTabButton.BackColor = Color.FromArgb(40, 255, 255, 255);
-        _newTabButton.ForeColor = HouseTheme.RailBlue;
+        _newTabButton.BackColor = HouseTheme.Panel;
+        _newTabButton.ForeColor = HouseTheme.Text;
         _newTabButton.Font = HouseTheme.HouseFont(17f);
-        _newTabButton.FlatAppearance.BorderColor = HouseTheme.RailBlue;
+        _newTabButton.FlatAppearance.BorderColor = HouseTheme.RailOrange;
         _newTabButton.FlatAppearance.BorderSize = 2;
         _newTabButton.Cursor = Cursors.Hand;
         _newTabButton.Click += (s, e) =>
             NewTab(_drive.SelectedItem?.ToString() ?? "C", null);
         _rail.Controls.Add(_newTabButton);
 
-        _railStats.ForeColor = HouseTheme.RailBlue;
+        _railStats.ForeColor = HouseTheme.Muted;
         _railStats.Font = HouseTheme.MonoFont(10f);
         _railStats.AutoSize = false;
-        _railStats.Height = 200;
+        _railStats.Height = 180;
         _rail.Controls.Add(_railStats);
 
         bool devMode = SelfUpdate.ResolvedMode() == UpdateMode.Dev;
-        _updateButton.Text = devMode ? "U dev" : "U";
+        _updateButton.Text = devMode ? "U dev UPDATE" : "U UPDATE";
+        _updateButton.Height = 48;
         _updateButton.FlatStyle = FlatStyle.Flat;
-        _updateButton.BackColor = Color.FromArgb(40, 255, 255, 255);
+        _updateButton.BackColor = HouseTheme.RailOrange;
         _updateButton.ForeColor = HouseTheme.RailBlue;
-        _updateButton.Font = HouseTheme.HouseFont(18f);
-        _updateButton.FlatAppearance.BorderColor = HouseTheme.RailBlue;
+        _updateButton.Font = HouseTheme.HouseFont(19f);
+        _updateButton.FlatAppearance.BorderColor = HouseTheme.Amber;
         _updateButton.FlatAppearance.BorderSize = 2;
         _updateButton.Cursor = Cursors.Hand;
         _tip.SetToolTip(_updateButton, devMode
@@ -210,23 +219,34 @@ public sealed class MainForm : Form
 
     private void LayoutShell()
     {
-        int railW = 172;
+        int railW = 196;
         int detailsW = Math.Clamp(
-            (int)(ClientSize.Width * _detailsRatio), 320, 470);
+            (int)(ClientSize.Width * _detailsRatio), 320, 440);
         int tabsW = ClientSize.Width - railW - detailsW - 6;
         _rail.SetBounds(0, 0, railW, ClientSize.Height);
         _tabs.SetBounds(railW, 0, Math.Max(200, tabsW), ClientSize.Height);
         _splitter.SetBounds(railW + tabsW, 0, 6, ClientSize.Height);
         _details.SetBounds(railW + tabsW + 6, 0, detailsW, ClientSize.Height);
 
-        int y = 10;
+        // Explicit rail layout: stripe, title, drive, SCAN,
+        // + TAB, U UPDATE (prominent, top half), stats below.
+        int x = 18, w = railW - 30, y = 12;
         foreach (Control c in _rail.Controls)
         {
             if (c == _updateButton) continue;
-            c.SetBounds(12, y, railW - 24, c.Height);
+            if (c.Name == "stripe")
+            {
+                c.SetBounds(0, 0, 6, _rail.Height);
+                continue;
+            }
+            c.SetBounds(x, y, w, c.Height);
             y += c.Height + 10;
+            if (c == _newTabButton)
+            {
+                _updateButton.SetBounds(x, y, w, 48);
+                y += 58;
+            }
         }
-        _updateButton.SetBounds(12, _rail.Height - 62, railW - 24, 50);
     }
 
     private ExplorerTab? CurrentTab() =>

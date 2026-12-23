@@ -23,7 +23,7 @@ public sealed class DetailsPane : Panel
     public DetailsPane()
     {
         BackColor = HouseTheme.Wash;
-        _title.Font = HouseTheme.HouseFont(15f);
+        _title.Font = HouseTheme.HouseFont(17f);
         _title.TextAlign = ContentAlignment.MiddleLeft;
         _title.Padding = new Padding(12, 0, 8, 0);
         _title.AutoSize = false;
@@ -77,13 +77,13 @@ public sealed class DetailsPane : Panel
     {
         int pad = 10;
         int w = Math.Max(120, Width - pad * 2);
-        _title.SetBounds(0, 0, Width, 40);
+        _title.SetBounds(0, 0, Width, 38);
         int picH = _picture.Visible ? Math.Min(260, Height / 3) : 0;
         _picture.SetBounds(pad, 50, w, picH);
         _body.SetBounds(pad, 50 + picH + (picH > 0 ? 8 : 0), w,
             Math.Max(80, Height - 50 - picH - 72));
-        _openButton.SetBounds(pad, Height - 52, w / 2 - 4, 40);
-        _copyButton.SetBounds(pad + w / 2 + 4, Height - 52, w / 2 - 4, 40);
+        _openButton.SetBounds(pad, Height - 54, w / 2 - 4, 42);
+        _copyButton.SetBounds(pad + w / 2 + 4, Height - 54, w / 2 - 4, 42);
     }
 
     public void Show(Entry? entry, SearchIndex? index)

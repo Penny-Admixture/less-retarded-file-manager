@@ -21,7 +21,7 @@ containing folder.
 
 ## Install (Elliott, no build environment)
 
-Download LessRetardedFileManager-Setup-v0.1.1.exe from GitHub
+Download LessRetardedFileManager-Setup-v0.1.2.exe from GitHub
 Releases and run it, or unzip the portable zip and run
 install.bat. Installs per-user, Start Menu group "Penny
 Admixture", optional Desktop shortcut. SmartScreen may warn
