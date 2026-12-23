@@ -1,0 +1,459 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace LessRetardedFileManager;
+
+// One tab: a drive, a folder being browsed, and/or a search.
+// Browsing and searching both run against the in-RAM MFT index;
+// navigation never touches the disk.
+public sealed class ExplorerTab : UserControl
+{
+    // Indexes are shared across tabs: scan C once, every tab is instant.
+    private static readonly Dictionary<string, (SearchIndex, ScanStats)> Cache =
+        new Dictionary<string, (SearchIndex, ScanStats)>();
+
+    public string Drive { get; private set; } = "C";
+    public string ColorHex { get; set; } = "#00B0FF";
+    public event Action<Entry?>? SelectionChanged;
+    public event Action<string>? TitleChanged;
+
+    private SearchIndex? _index;
+    private Entry? _folder;
+    private List<Entry> _shown = new List<Entry>();
+    private readonly Stack<Entry> _back = new Stack<Entry>();
+    private readonly Stack<Entry> _forward = new Stack<Entry>();
+    private bool _scanning;
+
+    private readonly Label _headline = new Label();
+    private readonly Label _stats = new Label();
+    private readonly TextBox _search = new TextBox();
+    private readonly TextBox _extension = new TextBox();
+    private readonly ComboBox _minSize = new ComboBox();
+    private readonly ComboBox _sort = new ComboBox();
+    private readonly CheckBox _scopeHere = new CheckBox();
+    private readonly Button _backButton = HouseTheme.FlatButton("<");
+    private readonly Button _forwardButton = HouseTheme.FlatButton(">");
+    private readonly Button _upButton = HouseTheme.FlatButton("UP");
+    private readonly Panel _crumbs = new Panel();
+    private readonly Button _topFiles = HouseTheme.FlatButton("TOP FILES");
+    private readonly Button _topFolders = HouseTheme.FlatButton("TOP FOLDERS");
+    private readonly ListView _results = new ListView();
+    private readonly TreemapControl _treemap = new TreemapControl();
+    private readonly Label _mapLabel = new Label();
+
+    public ExplorerTab(string drive)
+    {
+        Drive = drive;
+        BackColor = HouseTheme.Wash;
+        Build();
+        Resize += (s, e) => LayoutTab();
+        if (Cache.TryGetValue(Drive, out var cached))
+        {
+            _index = cached.Item1;
+            ShowStats(cached.Item2);
+            if (_index.Root != null) Navigate(_index.Root, push: false);
+        }
+        else
+        {
+            _headline.Text = Drive + ": NOT SCANNED YET";
+            _stats.Text = "Hit SCAN on the rail. Whole drive index " +
+                          "straight out of the Master File Table.";
+        }
+    }
+
+    public string TabTitle =>
+        _folder != null && _folder.ParentId >= 0
+            ? Drive + ": " + _folder.Name
+            : Drive + ":\\";
+
+    public string CurrentPath => _folder?.Path ?? Drive + ":\\";
+    public string Query => _search.Text;
+
+    private void Build()
+    {
+        _headline.ForeColor = HouseTheme.Fore;
+        _headline.Font = HouseTheme.HouseFont(30f);
+        _headline.AutoSize = false;
+        Controls.Add(_headline);
+
+        _stats.ForeColor = HouseTheme.Muted;
+        _stats.Font = HouseTheme.MonoFont(10.5f);
+        _stats.AutoSize = false;
+        Controls.Add(_stats);
+
+        HouseTheme.StyleTextBox(_search, 17f);
+        _search.PlaceholderText = "Search filenames. Instant. Ctrl+F";
+        _search.TextChanged += (s, e) => RefreshResults();
+        Controls.Add(_search);
+
+        HouseTheme.StyleTextBox(_extension, 13f);
+        _extension.PlaceholderText = "ext";
+        _extension.TextChanged += (s, e) => RefreshResults();
+        Controls.Add(_extension);
+
+        HouseTheme.StyleCombo(_minSize, 13f);
+        _minSize.Items.AddRange(new object[]
+            { "any size", ">= 1 MB", ">= 100 MB", ">= 1 GB", ">= 10 GB" });
+        _minSize.SelectedIndex = 0;
+        _minSize.SelectedIndexChanged += (s, e) => RefreshResults();
+        Controls.Add(_minSize);
+
+        HouseTheme.StyleCombo(_sort, 13f);
+        _sort.Items.AddRange(new object[] { "biggest first", "name", "newest" });
+        _sort.SelectedIndex = 0;
+        _sort.SelectedIndexChanged += (s, e) => RefreshResults();
+        Controls.Add(_sort);
+
+        _scopeHere.Text = "this folder only";
+        _scopeHere.ForeColor = HouseTheme.Text;
+        _scopeHere.Font = HouseTheme.HouseFont(13f);
+        _scopeHere.AutoSize = true;
+        _scopeHere.CheckedChanged += (s, e) => RefreshResults();
+        Controls.Add(_scopeHere);
+
+        _backButton.Click += (s, e) =>
+        {
+            if (_back.Count == 0 || _folder == null) return;
+            _forward.Push(_folder);
+            Navigate(_back.Pop(), push: false);
+        };
+        _forwardButton.Click += (s, e) =>
+        {
+            if (_forward.Count == 0 || _folder == null) return;
+            _back.Push(_folder);
+            Navigate(_forward.Pop(), push: false);
+        };
+        _upButton.Click += (s, e) =>
+        {
+            if (_index != null && _folder != null &&
+                _index.ById.TryGetValue(_folder.ParentId, out Entry? parent))
+                Navigate(parent, push: true);
+        };
+        Controls.Add(_backButton);
+        Controls.Add(_forwardButton);
+        Controls.Add(_upButton);
+
+        _crumbs.BackColor = HouseTheme.Wash;
+        Controls.Add(_crumbs);
+
+        _topFiles.Click += (s, e) => ShowTop(files: true);
+        _topFolders.Click += (s, e) => ShowTop(files: false);
+        Controls.Add(_topFiles);
+        Controls.Add(_topFolders);
+
+        _results.View = View.Details;
+        _results.VirtualMode = true;
+        _results.FullRowSelect = true;
+        _results.BackColor = HouseTheme.Panel;
+        _results.ForeColor = HouseTheme.Text;
+        _results.BorderStyle = BorderStyle.FixedSingle;
+        _results.Font = HouseTheme.MonoFont(10.5f);
+        _results.Columns.Add("Name", 300);
+        _results.Columns.Add("Size on disk", 120);
+        _results.Columns.Add("Logical", 110);
+        _results.Columns.Add("Modified", 140);
+        _results.Columns.Add("Path", 520);
+        _results.RetrieveVirtualItem += (s, e) =>
+        {
+            Entry entry = _shown[e.ItemIndex];
+            var item = new ListViewItem(
+                (entry.IsDirectory ? "[DIR] " : "") + entry.Name);
+            item.SubItems.Add(Format.Bytes(entry.TotalAllocated));
+            item.SubItems.Add(Format.Bytes(entry.TotalLogical));
+            item.SubItems.Add(entry.ModifiedUtc == default
+                ? "" : entry.ModifiedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
+            item.SubItems.Add(entry.Path);
+            e.Item = item;
+        };
+        _results.SelectedIndexChanged += (s, e) =>
+            SelectionChanged?.Invoke(Selected());
+        _results.DoubleClick += (s, e) =>
+        {
+            Entry? entry = Selected();
+            if (entry == null) return;
+            if (entry.IsDirectory) Navigate(entry, push: true);
+            else OpenContaining(entry);
+        };
+        var menu = new ContextMenuStrip
+        {
+            BackColor = HouseTheme.Wash,
+            ForeColor = HouseTheme.Text,
+        };
+        menu.Items.Add("Open folder / containing folder", null, (s, e) =>
+        {
+            Entry? entry = Selected();
+            if (entry != null)
+            {
+                if (entry.IsDirectory) Navigate(entry, push: true);
+                else OpenContaining(entry);
+            }
+        });
+        menu.Items.Add("Open in new tab", null, (s, e) =>
+        {
+            Entry? entry = Selected();
+            if (entry != null && entry.IsDirectory)
+                OpenInNewTab?.Invoke(Drive, entry.Path);
+        });
+        menu.Items.Add("Copy path", null, (s, e) =>
+        {
+            Entry? entry = Selected();
+            if (entry != null) Clipboard.SetText(entry.Path);
+        });
+        _results.ContextMenuStrip = menu;
+        Controls.Add(_results);
+
+        _mapLabel.ForeColor = HouseTheme.Amber;
+        _mapLabel.Font = HouseTheme.HouseFont(14f);
+        _mapLabel.AutoSize = false;
+        _mapLabel.Text = "SIZE MAP";
+        Controls.Add(_mapLabel);
+
+        _treemap.TileClicked += entry =>
+        {
+            if (entry.IsDirectory) Navigate(entry, push: true);
+            else SelectionChanged?.Invoke(entry);
+        };
+        Controls.Add(_treemap);
+    }
+
+    public event Action<string, string>? OpenInNewTab;
+
+    private void LayoutTab()
+    {
+        int pad = 14;
+        int w = Math.Max(200, Width - pad * 2);
+        _headline.SetBounds(pad, 4, w, 42);
+        _stats.SetBounds(pad, 48, w, 40);
+        _search.SetBounds(pad, 92, Math.Max(160, w - 560), 36);
+        _extension.SetBounds(pad + w - 552, 92, 64, 36);
+        _minSize.SetBounds(pad + w - 480, 92, 116, 36);
+        _sort.SetBounds(pad + w - 356, 92, 126, 36);
+        _scopeHere.SetBounds(pad + w - 222, 98, 140, 24);
+        _topFiles.SetBounds(pad + w - 76, 92, 76, 17);
+        _topFolders.SetBounds(pad + w - 76, 111, 76, 17);
+
+        _backButton.SetBounds(pad, 134, 36, 30);
+        _forwardButton.SetBounds(pad + 40, 134, 36, 30);
+        _upButton.SetBounds(pad + 80, 134, 48, 30);
+        _crumbs.SetBounds(pad + 136, 134, w - 136, 30);
+
+        int listY = 170;
+        int listH = Math.Max(120, (Height - listY - 40) * 55 / 100);
+        _results.SetBounds(pad, listY, w, listH);
+        _mapLabel.SetBounds(pad, listY + listH + 4, w, 22);
+        _treemap.SetBounds(pad, listY + listH + 28, w,
+            Math.Max(70, Height - listY - listH - 40));
+    }
+
+    public async Task ScanAsync(Action<string> railStats)
+    {
+        if (_scanning) return;
+        if (Cache.TryGetValue(Drive, out var cached))
+        {
+            _index = cached.Item1;
+            ShowStats(cached.Item2);
+            if (_index.Root != null) Navigate(_index.Root, push: false);
+            return;
+        }
+        _scanning = true;
+        _headline.Text = "READING THE MASTER FILE TABLE...";
+        _stats.Text = "No folder walking. One raw read of the index " +
+                      "NTFS already wrote.";
+        var scanner = new MftScanner();
+        try
+        {
+            SearchIndex index = await Task.Run(() =>
+                scanner.Scan(Drive, n =>
+                {
+                    if (n % 65536 == 0)
+                        BeginInvoke(new Action(() =>
+                            railStats("records\n" + Format.Count(n))));
+                }));
+            _index = index;
+            Cache[Drive] = (index, scanner.Stats);
+            ShowStats(scanner.Stats);
+            railStats("scan\n" + scanner.Stats.ScanMs.ToString("N0") +
+                      " ms\n\nrecords\n" +
+                      Format.Count(scanner.Stats.RecordsRead) +
+                      "\n\nfiles\n" + Format.Count(index.FileCount));
+            if (index.Root != null) Navigate(index.Root, push: false);
+            _search.Focus();
+        }
+        catch (Exception ex)
+        {
+            _headline.Text = "SCAN FAILED";
+            _stats.Text = ex.Message;
+        }
+        finally { _scanning = false; }
+    }
+
+    private void ShowStats(ScanStats s)
+    {
+        if (_index == null) return;
+        double totalMs = s.ScanMs + s.IndexMs;
+        _headline.Text = Format.Count(_index.FileCount + _index.FolderCount) +
+            " ENTRIES. " + totalMs.ToString("N0") + " MS.";
+        _stats.Text =
+            Drive + ": " + s.VolumeLabel + "  " +
+            Format.Count(_index.FileCount) + " files, " +
+            Format.Count(_index.FolderCount) + " folders, " +
+            Format.Bytes(_index.TotalAllocated) + " on disk of " +
+            Format.Bytes(s.VolumeTotalBytes) + " (" +
+            Format.Bytes(s.VolumeFreeBytes) + " free)\n" +
+            "MFT read " + Format.Bytes(s.MftBytesRead) + " in " +
+            s.ScanMs.ToString("N0") + " ms = " +
+            Format.Count((long)(s.RecordsRead / Math.Max(1, s.ScanMs) * 1000)) +
+            " records/sec. Index " + s.IndexMs.ToString("N0") +
+            " ms. Browsing and search are now pure RAM.";
+    }
+
+    public void Navigate(Entry folder, bool push)
+    {
+        if (push && _folder != null && _folder != folder)
+        {
+            _back.Push(_folder);
+            _forward.Clear();
+        }
+        _folder = folder;
+        _search.Text = "";
+        BuildCrumbs();
+        _treemap.Show(folder);
+        _mapLabel.Text = "SIZE MAP: " + folder.Path + "  (" +
+            Format.Bytes(folder.TotalAllocated) + ")";
+        ShowChildren();
+        TitleChanged?.Invoke(TabTitle);
+        SelectionChanged?.Invoke(folder);
+    }
+
+    public void NavigateToPath(string path)
+    {
+        if (_index == null) return;
+        Entry? hit = _index.Entries.FirstOrDefault(e =>
+            string.Equals(e.Path, path, StringComparison.OrdinalIgnoreCase));
+        if (hit != null && hit.IsDirectory) Navigate(hit, push: false);
+    }
+
+    private void BuildCrumbs()
+    {
+        _crumbs.Controls.Clear();
+        if (_index == null || _folder == null) return;
+        var chain = new List<Entry>();
+        Entry? cur = _folder;
+        var seen = new HashSet<long>();
+        while (cur != null && seen.Add(cur.Id))
+        {
+            chain.Add(cur);
+            if (cur.ParentId < 0) break;
+            _index.ById.TryGetValue(cur.ParentId, out cur);
+        }
+        chain.Reverse();
+        int x = 0;
+        foreach (Entry e in chain)
+        {
+            var b = HouseTheme.FlatButton(
+                e == _index.Root ? Drive + ":\\" : e.Name, 12f);
+            b.AutoSize = true;
+            b.Height = 28;
+            b.Location = new Point(x, 1);
+            Entry target = e;
+            b.Click += (s, ev) => Navigate(target, push: true);
+            _crumbs.Controls.Add(b);
+            x += b.Width + 4;
+        }
+    }
+
+    private void ShowChildren()
+    {
+        if (_folder == null) return;
+        _shown = _folder.Children.ToList();
+        SearchIndex.SortEntries(_shown, CurrentSort());
+        ApplyList();
+    }
+
+    private void RefreshResults()
+    {
+        if (_index == null) return;
+        if (_search.Text.Trim().Length == 0 &&
+            _extension.Text.Trim().Length == 0 && MinSizeBytes() == 0)
+        {
+            ShowChildren();
+            return;
+        }
+        var sw = Stopwatch.StartNew();
+        _shown = _index.Search(_search.Text, _extension.Text,
+            MinSizeBytes(), null, CurrentSort(), 5000);
+        if (_scopeHere.Checked && _folder != null)
+        {
+            string prefix = _folder.Path.TrimEnd('\\') + "\\";
+            _shown = _shown.Where(e => e.Path.StartsWith(prefix,
+                StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        sw.Stop();
+        ApplyList();
+        _mapLabel.Text = "SIZE MAP: " + (_folder?.Path ?? "") + "   |   " +
+            Format.Count(_shown.Count) + " shown, search took " +
+            sw.Elapsed.TotalMilliseconds.ToString("0.0") + " ms";
+    }
+
+    private void ShowTop(bool files)
+    {
+        if (_index == null) return;
+        _search.Text = "";
+        _shown = files ? _index.TopFiles(2000) : _index.TopFolders(2000);
+        ApplyList();
+    }
+
+    private void ApplyList()
+    {
+        _results.VirtualListSize = _shown.Count;
+        _results.Invalidate();
+    }
+
+    private long MinSizeBytes()
+    {
+        switch (_minSize.SelectedIndex)
+        {
+            case 1: return 1L << 20;
+            case 2: return 100L << 20;
+            case 3: return 1L << 30;
+            case 4: return 10L << 30;
+            default: return 0;
+        }
+    }
+
+    private SortMode CurrentSort()
+    {
+        switch (_sort.SelectedIndex)
+        {
+            case 1: return SortMode.NameAsc;
+            case 2: return SortMode.DateDesc;
+            default: return SortMode.SizeDesc;
+        }
+    }
+
+    private Entry? Selected()
+    {
+        if (_results.SelectedIndices.Count == 0) return null;
+        int i = _results.SelectedIndices[0];
+        return i >= 0 && i < _shown.Count ? _shown[i] : null;
+    }
+
+    private void OpenContaining(Entry entry)
+    {
+        try
+        {
+            string target = Path.GetDirectoryName(entry.Path) ?? entry.Path;
+            Process.Start(new ProcessStartInfo("explorer.exe",
+                "/select,\"" + entry.Path + "\"") { UseShellExecute = true });
+        }
+        catch { /* explorer refused; details pane still has the path */ }
+    }
+
+    public void FocusSearch() => _search.Focus();
+}

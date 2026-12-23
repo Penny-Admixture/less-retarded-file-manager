@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>LessRetardedFileManager.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\src\LessRetardedFileManager\Model.cs" Link="Model.cs" />
+    <Compile Include="..\..\src\LessRetardedFileManager\Mft.cs" Link="Mft.cs" />
+  </ItemGroup>
+</Project>

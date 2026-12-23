@@ -1,0 +1,14 @@
+publish/
+publish-new/
+bin/
+obj/
+*.user
+update/
+src/LessRetardedFileManager/fonts/*.ttf
+publish-release/
+package/
+packaging/payload/
+packaging/dist/
+*.zip
+*.zip.sha256
+*.log
