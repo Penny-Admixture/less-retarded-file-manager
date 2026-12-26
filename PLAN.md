@@ -39,3 +39,11 @@ Live USN refresh every 5s and on window focus; REFRESH
 button, Shift-click forces full rescan. Full scan captures
 journal position before scanning and replays the delta, so
 changes during the scan are not lost.
+
+Build 7 / v0.4.0 (Penny 2026-12-26 03:09 EST): layout.
+Left rail flipped horizontal into one compact top bar above
+the tabs: title, drive, scan/refresh, +QUAD/+SEARCH/
++TREESIZE, appearance, index age/delta stats one line.
+Tabs start at the far left, details below the top bar.
+Update is the house tiny U in the upper right corner like
+the other apps, big UPDATE button removed.

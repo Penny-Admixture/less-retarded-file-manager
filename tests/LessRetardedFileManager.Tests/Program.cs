@@ -39,6 +39,7 @@ internal static class Program
         TestIndexAgeDisplay();
         TestCacheLoadDifferential();
         TestCacheWrapFallbackRescan();
+        TestShellLayoutBuild7();
         Console.WriteLine(_failures == 0 ? "ALL PASS" : _failures + " FAILURES");
         return _failures == 0 ? 0 : 1;
     }
@@ -683,5 +684,43 @@ internal static class Program
         Check(index.Entries.Count == 4, "wrap rescan index live");
         IndexStore.ClearForTests();
         Directory.Delete(dir, true);
+    }
+
+    private static void TestShellLayoutBuild7()
+    {
+        ShellLayout.Shell shell =
+            ShellLayout.Compute(1520, 900, 0.24);
+        Check(shell.TopBar.X == 0 && shell.TopBar.Y == 0 &&
+              shell.TopBar.W == 1520 &&
+              shell.TopBar.H == ShellLayout.TopBarHeight,
+            "build7 top bar full width");
+        Check(shell.Tabs.X == 0,
+            "build7 tabs start far left");
+        Check(shell.Tabs.Y == ShellLayout.TopBarHeight,
+            "build7 tabs below top bar");
+        Check(shell.Details.Y == ShellLayout.TopBarHeight &&
+              shell.Details.Right <= 1520 + 6,
+            "build7 details below top bar");
+        ShellLayout.TopItems it =
+            ShellLayout.ComputeTopItems(1520);
+        Check(it.Title.X == 10, "build7 title left in top bar");
+        Check(it.TinyU.W == ShellLayout.TinyUSize &&
+              it.TinyU.Right == 1520 - 8,
+            "build7 tiny U upper right");
+        Check(it.Scan.Right <= it.NewQuad.X &&
+              it.NewQuad.Right <= it.NewSearch.X &&
+              it.NewSearch.Right <= it.NewTreeSize.X &&
+              it.NewTreeSize.Right <= it.Appearance.X &&
+              it.Appearance.Right <= it.Stats.X &&
+              it.Stats.Right <= it.TinyU.X,
+            "build7 top items flow no overlap");
+        Check(ShellLayout.StatsVisible(1520),
+            "build7 stats visible wide");
+        Check(!ShellLayout.StatsVisible(900),
+            "build7 stats hides narrow");
+        ShellLayout.TopItems narrow =
+            ShellLayout.ComputeTopItems(900);
+        Check(narrow.TinyU.X >= narrow.Appearance.Right,
+            "build7 tiny U never overlaps buttons");
     }
 }

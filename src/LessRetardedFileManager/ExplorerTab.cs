@@ -65,7 +65,7 @@ public sealed class ExplorerTab : UserControl
         else
         {
             _headline.Text = Drive + ": NOT SCANNED YET *";
-            _stats.Text = "Hit SCAN on the rail. Whole drive index " +
+            _stats.Text = "Hit SCAN in the top bar. Whole drive index " +
                           "straight out of the Master File Table.";
         }
     }

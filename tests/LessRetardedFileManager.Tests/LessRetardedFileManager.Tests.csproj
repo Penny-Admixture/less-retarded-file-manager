@@ -15,5 +15,6 @@
     <Compile Include="..\..\src\LessRetardedFileManager\AppPaths.cs" Link="AppPaths.cs" />
     <Compile Include="..\..\src\LessRetardedFileManager\IndexPersistence.cs" Link="IndexPersistence.cs" />
     <Compile Include="..\..\src\LessRetardedFileManager\Usn.cs" Link="Usn.cs" />
+    <Compile Include="..\..\src\LessRetardedFileManager\ShellLayout.cs" Link="ShellLayout.cs" />
   </ItemGroup>
 </Project>

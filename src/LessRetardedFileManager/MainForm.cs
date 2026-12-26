@@ -18,14 +18,18 @@ namespace LessRetardedFileManager;
 // index persists in LOCALAPPDATA, relaunch loads it instantly,
 // USN journal differential catches it up, live refresh on a
 // timer and on focus; journal wrap = automatic full rescan.
+// Build 7 (Penny 2026-12-26 03:09 EST): left rail flipped to
+// a compact horizontal top bar above the tabs, tabs start at
+// the far left, and update is the house tiny U in the upper
+// right corner like the other apps.
 public sealed class MainForm : Form
 {
-    public const string BuildLabel = "Build 6";
+    public const string BuildLabel = "Build 7";
     public static string WindowTitle =>
         "Less Retarded File Manager v" + BinaryUpdate.CurrentVersion +
         " " + BuildLabel;
 
-    private readonly Panel _rail = new Panel();
+    private readonly Panel _topBar = new Panel();
     private readonly TabControl _tabs = new PlumTabControl();
     private readonly DetailsPane _details = new DetailsPane();
     private readonly Panel _splitter = new Panel();
@@ -36,10 +40,10 @@ public sealed class MainForm : Form
     private readonly Button _newTreeSizeButton = new Button();
     private readonly Button _updateButton = new Button();
     private readonly Button _appearanceButton = new Button();
-    private readonly PictureLabel _railTitle = new PictureLabel();
+    private readonly PictureLabel _title = new PictureLabel();
     private Image? _backgroundPicture;
     private string _backgroundPicturePath = "";
-    private readonly Label _railStats = new Label();
+    private readonly Label _stats = new Label();
     private readonly ToolTip _tip = new ToolTip();
     private double _detailsRatio = 0.24;
     private bool _draggingSplitter;
@@ -61,7 +65,7 @@ public sealed class MainForm : Form
         KeyPreview = true;
         KeyDown += MainForm_KeyDown;
 
-        BuildRail();
+        BuildTopBar();
 
         _tabs.Multiline = true;
         _tabs.Appearance = TabAppearance.FlatButtons;
@@ -111,9 +115,9 @@ public sealed class MainForm : Form
         LoadBackgroundPicture(HouseTheme.Current.BackgroundPicturePath);
         _details.Show(null, null);
         LayoutShell();
-        IndexStore.IndexReady += OnIndexReadyRail;
+        IndexStore.IndexReady += OnIndexReadyTopBar;
         FormClosed += (s, e) =>
-            IndexStore.IndexReady -= OnIndexReadyRail;
+            IndexStore.IndexReady -= OnIndexReadyTopBar;
         _refreshTimer.Tick += async (s, e) =>
             await RefreshDriveAsync();
         Activated += async (s, e) => await RefreshDriveAsync();
@@ -134,38 +138,32 @@ public sealed class MainForm : Form
         HouseTheme.DarkenTitleBar(this);
     }
 
-    private void BuildRail()
+    // Build 7: compact horizontal top bar (was the left rail).
+    // Title left, then drive, scan/refresh, new-tab buttons,
+    // appearance, index stats filling the middle, and the
+    // house tiny U update button in the upper right corner.
+    public const int TopBarHeight = ShellLayout.TopBarHeight;
+
+    private void BuildTopBar()
     {
-        _rail.BackColor = HouseTheme.Wash;
-        _rail.Width = 196;
+        _topBar.BackColor = HouseTheme.Wash;
 
         var stripe = new Panel
         {
             BackColor = HouseTheme.Accent,
-            Width = 6,
+            Height = 3,
         };
         stripe.Name = "stripe";
-        _rail.Controls.Add(stripe);
-        _railTitle.Text = "LESS RETARDED\nFILE MANAGER *";
-        _railTitle.ForeColor = HouseTheme.Text;
-        _railTitle.Font = HouseTheme.HouseFont(19f);
-        _railTitle.AutoSize = false;
-        _railTitle.Height = 84;
-        _railTitle.SetPicture(HouseTheme.Current.TextPicturePath);
-        _rail.Controls.Add(_railTitle);
+        _topBar.Controls.Add(stripe);
+        _title.Text = "LESS RETARDED FILE MANAGER *";
+        _title.ForeColor = HouseTheme.Text;
+        _title.Font = HouseTheme.HouseFont(16f);
+        _title.AutoSize = false;
+        _title.SetPicture(HouseTheme.Current.TextPicturePath);
+        _topBar.Controls.Add(_title);
 
-        var driveLabel = new Label
-        {
-            Text = "DRIVE",
-            ForeColor = HouseTheme.Muted,
-            Font = HouseTheme.HouseFont(14f),
-            AutoSize = true,
-            Height = 22,
-        };
-        _rail.Controls.Add(driveLabel);
-
-        HouseTheme.StyleCombo(_drive, 16f);
-        _drive.Height = 32;
+        HouseTheme.StyleCombo(_drive, 14f);
+        _drive.Height = 28;
         foreach (DriveInfo d in DriveInfo.GetDrives())
         {
             try
@@ -178,14 +176,14 @@ public sealed class MainForm : Form
         }
         if (_drive.Items.Count == 0) _drive.Items.Add("C");
         _drive.SelectedIndex = 0;
-        _rail.Controls.Add(_drive);
+        _tip.SetToolTip(_drive, "Drive");
+        _topBar.Controls.Add(_drive);
 
         _scanButton.Text = "* SCAN *";
-        _scanButton.Height = 54;
         _scanButton.FlatStyle = FlatStyle.Flat;
         _scanButton.BackColor = HouseTheme.Accent;
         _scanButton.ForeColor = HouseTheme.AccentText;
-        _scanButton.Font = HouseTheme.HouseFont(24f);
+        _scanButton.Font = HouseTheme.HouseFont(15f);
         _scanButton.FlatAppearance.BorderColor = HouseTheme.AccentText;
         _scanButton.FlatAppearance.BorderSize = 2;
         _scanButton.Cursor = Cursors.Hand;
@@ -201,67 +199,67 @@ public sealed class MainForm : Form
             else
                 await ScanDriveAsync(drive, force);
         };
-        _rail.Controls.Add(_scanButton);
+        _topBar.Controls.Add(_scanButton);
 
-        StyleRailButton(_newQuadButton, "+ QUAD");
+        StyleTopButton(_newQuadButton, "+ QUAD");
         _newQuadButton.Click += (s, e) => AddTab(
             TabSessionState.Quad(_drive.SelectedItem?.ToString() ?? "C"));
-        _rail.Controls.Add(_newQuadButton);
-        StyleRailButton(_newSearchButton, "+ SEARCH");
+        _topBar.Controls.Add(_newQuadButton);
+        StyleTopButton(_newSearchButton, "+ SEARCH");
         _newSearchButton.Click += (s, e) => AddTab(
             TabSessionState.Search(_drive.SelectedItem?.ToString() ?? "C"));
-        _rail.Controls.Add(_newSearchButton);
-        StyleRailButton(_newTreeSizeButton, "+ TREESIZE");
+        _topBar.Controls.Add(_newSearchButton);
+        StyleTopButton(_newTreeSizeButton, "+ TREESIZE");
         _newTreeSizeButton.Click += (s, e) => AddTab(
             TabSessionState.TreeSize(_drive.SelectedItem?.ToString() ?? "C"));
-        _rail.Controls.Add(_newTreeSizeButton);
-        StyleRailButton(_appearanceButton, "* APPEARANCE *");
+        _topBar.Controls.Add(_newTreeSizeButton);
+        StyleTopButton(_appearanceButton, "* APPEARANCE *");
         _appearanceButton.Click += (s, e) => ShowAppearance();
-        _rail.Controls.Add(_appearanceButton);
+        _topBar.Controls.Add(_appearanceButton);
 
-        _railStats.ForeColor = HouseTheme.Muted;
-        _railStats.Font = HouseTheme.MonoFont(10f);
-        _railStats.AutoSize = false;
-        _railStats.Height = 220;
-        _rail.Controls.Add(_railStats);
+        _stats.ForeColor = HouseTheme.Muted;
+        _stats.Font = HouseTheme.MonoFont(10f);
+        _stats.AutoSize = false;
+        _stats.AutoEllipsis = true;
+        _stats.TextAlign = ContentAlignment.MiddleLeft;
+        _topBar.Controls.Add(_stats);
 
+        // House convention: tiny U, upper right corner, every app.
         bool devMode = SelfUpdate.ResolvedMode() == UpdateMode.Dev;
-        _updateButton.Text = devMode ? "U dev UPDATE" : "* U UPDATE *";
-        _updateButton.Height = 48;
+        _updateButton.Text = "U";
         _updateButton.FlatStyle = FlatStyle.Flat;
         _updateButton.BackColor = HouseTheme.Accent;
         _updateButton.ForeColor = HouseTheme.AccentText;
-        _updateButton.Font = HouseTheme.HouseFont(19f);
+        _updateButton.Font = HouseTheme.HouseFont(15f);
         _updateButton.FlatAppearance.BorderColor = HouseTheme.AccentSoft;
         _updateButton.FlatAppearance.BorderSize = 2;
         _updateButton.Cursor = Cursors.Hand;
         _tip.SetToolTip(_updateButton, devMode
-            ? "Developer update: git pull, rebuild, restart. Tabs are kept."
-            : "Update from GitHub Releases and restart. Tabs are kept. " +
+            ? "U: developer update, git pull, rebuild, restart. Tabs are kept."
+            : "U: update from GitHub Releases and restart. Tabs are kept. " +
               "No git, no compiler.");
         _updateButton.Click += (s, e) =>
         {
             SaveState();
             SelfUpdate.TryStart(this);
         };
-        _rail.Controls.Add(_updateButton);
+        _topBar.Controls.Add(_updateButton);
         HouseTheme.RoundButton(_scanButton);
         HouseTheme.RoundButton(_newQuadButton);
         HouseTheme.RoundButton(_newSearchButton);
         HouseTheme.RoundButton(_newTreeSizeButton);
         HouseTheme.RoundButton(_appearanceButton);
         HouseTheme.RoundButton(_updateButton);
-        Controls.Add(_rail);
+        Controls.Add(_topBar);
     }
 
-    private static void StyleRailButton(Button button, string text)
+    private static void StyleTopButton(Button button, string text)
     {
         button.Text = text;
-        button.Height = 38;
         button.FlatStyle = FlatStyle.Flat;
         button.BackColor = HouseTheme.Panel;
         button.ForeColor = HouseTheme.Text;
-        button.Font = HouseTheme.HouseFont(17f);
+        button.Font = HouseTheme.HouseFont(14f);
         button.FlatAppearance.BorderColor = HouseTheme.Accent;
         button.FlatAppearance.BorderSize = 2;
         button.Cursor = Cursors.Hand;
@@ -273,7 +271,7 @@ public sealed class MainForm : Form
     private async System.Threading.Tasks.Task ScanDriveAsync(
         string drive, bool forceRescan = false)
     {
-        _railStats.Text = forceRescan
+        _stats.Text = forceRescan
             ? "full rescan " + drive + ": ..."
             : "loading index " + drive + ": ...";
         try
@@ -282,13 +280,13 @@ public sealed class MainForm : Form
             {
                 if (n % 65536 == 0 && !IsDisposed)
                     BeginInvoke(new Action(() =>
-                        _railStats.Text = "records\n" + Format.Count(n)));
+                        _stats.Text = "records " + Format.Count(n)));
             }, forceRescan);
-            UpdateRailStats(drive);
+            UpdateTopStats(drive);
         }
         catch (Exception ex)
         {
-            _railStats.Text = "SCAN FAILED\n" + ex.Message;
+            _stats.Text = "SCAN FAILED " + ex.Message;
         }
     }
 
@@ -298,22 +296,22 @@ public sealed class MainForm : Form
         string drive = _drive.SelectedItem?.ToString() ?? "C";
         if (!IndexStore.IsReady(drive)) return;
         await IndexStore.RefreshAsync(drive);
-        if (!IsDisposed) UpdateRailStats(drive);
+        if (!IsDisposed) UpdateTopStats(drive);
     }
 
-    private void OnIndexReadyRail(string drive)
+    private void OnIndexReadyTopBar(string drive)
     {
         if (IsDisposed) return;
         string selected = _drive.SelectedItem?.ToString() ?? "C";
         if (!string.Equals(drive, selected,
                 StringComparison.OrdinalIgnoreCase)) return;
         if (InvokeRequired)
-            BeginInvoke(new Action(() => UpdateRailStats(drive)));
+            BeginInvoke(new Action(() => UpdateTopStats(drive)));
         else
-            UpdateRailStats(drive);
+            UpdateTopStats(drive);
     }
 
-    private void UpdateRailStats(string drive)
+    private void UpdateTopStats(string drive)
     {
         if (!IndexStore.TryGet(drive, out SearchIndex? index,
                 out ScanStats? stats) || index == null ||
@@ -321,12 +319,13 @@ public sealed class MainForm : Form
             return;
         IndexMeta? meta = IndexStore.TryGetMeta(drive);
         _scanButton.Text = "* REFRESH *";
-        _railStats.Text =
+        _stats.Text =
             (meta?.StatusLine(DateTime.UtcNow) ?? "index: ready") +
-            "\n\nfiles\n" + Format.Count(index.FileCount) +
-            "\nfolders\n" + Format.Count(index.FolderCount) +
-            "\nrecords\n" + Format.Count(stats.RecordsRead) +
-            "\nscan\n" + stats.ScanMs.ToString("N0") + " ms";
+            " | files " + Format.Count(index.FileCount) +
+            " folders " + Format.Count(index.FolderCount) +
+            " records " + Format.Count(stats.RecordsRead) +
+            " scan " + stats.ScanMs.ToString("N0") + " ms";
+        _tip.SetToolTip(_stats, _stats.Text);
     }
 
     private void LoadTheme()
@@ -371,7 +370,7 @@ public sealed class MainForm : Form
     }
 
     // Live preview + final apply: opacity, palette, picture
-    // text on the rail title, picture background behind the
+    // text on the top-bar title, picture background behind the
     // shell. Existing controls recolor by walking the tree and
     // remapping the previous palette onto the new one.
     private void ApplyThemeLive(ThemeSettings settings)
@@ -386,11 +385,11 @@ public sealed class MainForm : Form
         HouseTheme.Apply(settings);
         Opacity = settings.Opacity;
         BackColor = HouseTheme.Wash;
-        _rail.BackColor = HouseTheme.Wash;
+        _topBar.BackColor = HouseTheme.Wash;
         _tabs.BackColor = HouseTheme.Wash;
         _splitter.BackColor = HouseTheme.Border;
-        _railTitle.ForeColor = HouseTheme.Text;
-        _railTitle.SetPicture(settings.TextPicturePath);
+        _title.ForeColor = HouseTheme.Text;
+        _title.SetPicture(settings.TextPicturePath);
         LoadBackgroundPicture(settings.BackgroundPicturePath);
         RecolorTree(this, oldMap);
         _tabs.Invalidate();
@@ -456,35 +455,40 @@ public sealed class MainForm : Form
 
     private void LayoutShell()
     {
-        int railW = 196;
-        int detailsW = Math.Clamp(
-            (int)(ClientSize.Width * _detailsRatio), 320, 440);
-        int tabsW = ClientSize.Width - railW - detailsW - 6;
-        _rail.SetBounds(0, 0, railW, ClientSize.Height);
-        _tabs.SetBounds(railW, 0, Math.Max(200, tabsW), ClientSize.Height);
-        _splitter.SetBounds(railW + tabsW, 0, 6, ClientSize.Height);
-        _details.SetBounds(railW + tabsW + 6, 0, detailsW, ClientSize.Height);
-
-        // Explicit rail layout: stripe, title, drive, SCAN,
-        // + TAB, U UPDATE (prominent, top half), stats below.
-        int x = 18, w = railW - 30, y = 12;
-        foreach (Control c in _rail.Controls)
-        {
-            if (c == _updateButton) continue;
-            if (c.Name == "stripe")
-            {
-                c.SetBounds(0, 0, 6, _rail.Height);
-                continue;
-            }
-            c.SetBounds(x, y, w, c.Height);
-            y += c.Height + 10;
-            if (c == _appearanceButton)
-            {
-                _updateButton.SetBounds(x, y, w, 48);
-                y += 58;
-            }
-        }
+        ShellLayout.Shell shell = ShellLayout.Compute(
+            ClientSize.Width, ClientSize.Height, _detailsRatio);
+        _topBar.SetBounds(shell.TopBar.X, shell.TopBar.Y,
+            shell.TopBar.W, shell.TopBar.H);
+        _tabs.SetBounds(shell.Tabs.X, shell.Tabs.Y,
+            shell.Tabs.W, shell.Tabs.H);
+        _splitter.SetBounds(shell.Splitter.X, shell.Splitter.Y,
+            shell.Splitter.W, shell.Splitter.H);
+        _details.SetBounds(shell.Details.X, shell.Details.Y,
+            shell.Details.W, shell.Details.H);
+        LayoutTopBar();
         UpdateStripCovers();
+    }
+
+    private static void Place(Control c, ShellLayout.Rect r) =>
+        c.SetBounds(r.X, r.Y, r.W, r.H);
+
+    private void LayoutTopBar()
+    {
+        foreach (Control c in _topBar.Controls)
+            if (c.Name == "stripe")
+                c.SetBounds(0, TopBarHeight - 3, _topBar.Width, 3);
+        ShellLayout.TopItems it =
+            ShellLayout.ComputeTopItems(_topBar.Width);
+        Place(_title, it.Title);
+        Place(_drive, it.Drive);
+        Place(_scanButton, it.Scan);
+        Place(_newQuadButton, it.NewQuad);
+        Place(_newSearchButton, it.NewSearch);
+        Place(_newTreeSizeButton, it.NewTreeSize);
+        Place(_appearanceButton, it.Appearance);
+        Place(_stats, it.Stats);
+        _stats.Visible = ShellLayout.StatsVisible(_topBar.Width);
+        Place(_updateButton, it.TinyU);
     }
 
     // Plum covers over the native white tab-strip background
@@ -509,7 +513,7 @@ public sealed class MainForm : Form
         {
             Panel cover = _stripCovers[idx++];
             cover.Visible = true;
-            cover.SetBounds(_tabs.Left + row.Value.Right, row.Key,
+            cover.SetBounds(_tabs.Left + row.Value.Right, _tabs.Top + row.Key,
                 Math.Max(0, _tabs.Width - row.Value.Right),
                 row.Value.Height);
             cover.BringToFront();
@@ -521,7 +525,7 @@ public sealed class MainForm : Form
     private ExplorerTab? CurrentSearchTab() =>
         _tabs.SelectedTab?.Controls.OfType<ExplorerTab>().FirstOrDefault();
 
-    private string RailDrive =>
+    private string TopDrive =>
         _drive.SelectedItem?.ToString() ?? "C";
 
     // Create one tab of any type from session state. Quad tabs
@@ -689,7 +693,7 @@ public sealed class MainForm : Form
         _tabs.TabPages.Remove(page);
         page.Dispose();
         if (_tabs.TabPages.Count == 0)
-            AddTab(TabSessionState.Quad(RailDrive));
+            AddTab(TabSessionState.Quad(TopDrive));
         UpdateStripCovers();
     }
 
@@ -747,11 +751,11 @@ public sealed class MainForm : Form
             ForeColor = HouseTheme.Text,
         };
         menu.Items.Add("New Quad Tab", null, (s, e) =>
-            AddTab(TabSessionState.Quad(RailDrive)));
+            AddTab(TabSessionState.Quad(TopDrive)));
         menu.Items.Add("New Search Tab", null, (s, e) =>
-            AddTab(TabSessionState.Search(RailDrive)));
+            AddTab(TabSessionState.Search(TopDrive)));
         menu.Items.Add("New TreeSize Tab", null, (s, e) =>
-            AddTab(TabSessionState.TreeSize(RailDrive)));
+            AddTab(TabSessionState.TreeSize(TopDrive)));
         menu.Items.Add("Rename Tab", null, (s, e) => RenameTab(page));
         menu.Items.Add("Close Tab", null, (s, e) => CloseTab(page));
         menu.Items.Add(new ToolStripSeparator());
@@ -785,18 +789,18 @@ public sealed class MainForm : Form
     {
         if (e.Control && e.Shift && e.KeyCode == Keys.T)
         {
-            AddTab(TabSessionState.TreeSize(RailDrive));
+            AddTab(TabSessionState.TreeSize(TopDrive));
             e.Handled = true;
         }
         else if (e.Control && e.KeyCode == Keys.T)
         {
             // Ctrl+T: another four-pane tab. Ctrl+Shift+S: search.
-            AddTab(TabSessionState.Quad(RailDrive));
+            AddTab(TabSessionState.Quad(TopDrive));
             e.Handled = true;
         }
         else if (e.Control && e.Shift && e.KeyCode == Keys.S)
         {
-            AddTab(TabSessionState.Search(RailDrive));
+            AddTab(TabSessionState.Search(TopDrive));
             e.Handled = true;
         }
         else if (e.KeyCode == Keys.F2 && _tabs.SelectedTab != null)
@@ -870,7 +874,7 @@ public sealed class MainForm : Form
         catch { }
         // First run (or unreadable state): Penny default trio,
         // Quad + Search + TreeSize, quad selected.
-        session ??= SessionState.Default(RailDrive);
+        session ??= SessionState.Default(TopDrive);
         foreach (TabSessionState state in session.Tabs)
             AddTab(state, select: false);
         _tabs.SelectedIndex = Math.Clamp(session.SelectedIndex, 0,
