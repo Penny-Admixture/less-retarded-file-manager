@@ -41,6 +41,8 @@ internal static class Program
         TestCacheWrapFallbackRescan();
         TestShellLayoutBuild7();
         TestJumpTargets();
+        TestGooseThemes();
+        TestAllDrives();
         Console.WriteLine(_failures == 0 ? "ALL PASS" : _failures + " FAILURES");
         return _failures == 0 ? 0 : 1;
     }
@@ -400,6 +402,147 @@ internal static class Program
         Check(ThemeSettings.Deserialize("nope") == null,
             "theme garbage rejected");
     }
+    private static void TestGooseThemes()
+    {
+        Check(GooseThemes.Gallery.Length == 75,
+            "goose gallery 75 themes");
+        Check(GooseThemes.Gallery.Select(t => t.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count() == 75,
+            "goose theme names unique");
+        Check(GooseThemes.Gallery.Select(t => t.Family)
+                .Distinct().Count() == 10,
+            "goose theme families 10");
+        // Exact source spot checks (goose tab_colors.py).
+        GooseTheme? outrun = GooseThemes.ByName("Outrun");
+        Check(outrun != null && outrun.BackgroundHex == "#0D0221" &&
+              outrun.TextHex == "#FF6AD5" &&
+              outrun.AccentHex == "#FFFB96" &&
+              outrun.Family == "neon", "goose Outrun exact");
+        foreach (string name in new[]
+        {
+            "Acid", "Tron", "Cyber Lime on Violet", "Desert Noon",
+            "Olive Grove", "Rust & Denim", "Mushroom",
+        })
+            Check(GooseThemes.ByName(name) != null,
+                "goose theme present " + name);
+        Check(GooseThemes.ByName("nope") == null,
+            "goose unknown theme null");
+        Check(GooseThemes.Gallery.All(t =>
+                t.Contrast > 2.5 && t.PanelHex.Length == 7 &&
+                t.SelectedHex.Length == 7),
+            "goose contrast and derived slots sane");
+        GooseTheme acid = GooseThemes.ByName("Acid")!;
+        Check(Math.Abs(acid.Contrast - 16.21) < 0.05,
+            "goose Acid contrast matches gallery 16.21");
+        var settings = new ThemeSettings
+        {
+            Opacity = 0.70,
+            TextPicturePath = "C:\\pics\\trippy.png",
+            BackgroundPicturePath = "C:\\pics\\bg.jpg",
+        };
+        acid.ApplyTo(settings);
+        Check(settings.ThemeName == "Acid" &&
+              settings.BackgroundHex == "#0B0B0B" &&
+              settings.ForegroundHex == "#B6FF00" &&
+              settings.PanelHex == acid.PanelHex,
+            "goose apply sets colors and name");
+        Check(settings.Opacity == 0.70 &&
+              settings.TextPicturePath.EndsWith("trippy.png") &&
+              settings.BackgroundPicturePath.EndsWith("bg.jpg"),
+            "goose apply keeps transparency and pictures");
+        ThemeSettings? back =
+            ThemeSettings.Deserialize(settings.Serialize());
+        Check(back != null && back.ThemeName == "Acid",
+            "goose theme name persists theme.json");
+        Check(ThemeSettings.HousePlum().ThemeName == "",
+            "house plum remains default unnamed");
+    }
+
+    private static SearchIndex DriveIndex(string drive,
+        params (string Name, long Size)[] files)
+    {
+        var index = new SearchIndex { Drive = drive };
+        var root = new Entry
+        {
+            Id = 5, Name = ".", Path = drive + ":\\",
+            IsDirectory = true,
+        };
+        index.Root = root;
+        index.Entries.Add(root);
+        long id = 10;
+        foreach (var (name, size) in files)
+        {
+            var e = new Entry
+            {
+                Id = id++, Name = name, ParentId = 5,
+                Path = drive + ":\\" + name,
+                Allocated = size, Logical = size,
+                TotalAllocated = size, TotalLogical = size,
+            };
+            root.Children.Add(e);
+            root.TotalAllocated += size;
+            index.Entries.Add(e);
+            index.FileCount++;
+        }
+        index.FolderCount = 1;
+        index.TotalAllocated = root.TotalAllocated;
+        return index;
+    }
+
+    private static void TestAllDrives()
+    {
+        Check(AllDrives.IsAll("ALL") && AllDrives.IsAll("all:") &&
+              !AllDrives.IsAll("C"), "all-drives key recognized");
+        SearchIndex c = DriveIndex("C",
+            ("song.acd", 300), ("notes.txt", 100));
+        SearchIndex d = DriveIndex("D",
+            ("backup.acd", 900), ("movie.mp4", 5000));
+        var indexes = new List<SearchIndex> { c, d };
+        List<Entry> acd = AllDrives.Search(indexes, "",
+            "acd", 0, SortMode.SizeDesc, 100);
+        Check(acd.Count == 2 && acd[0].Path == "D:\\backup.acd" &&
+              acd[1].Path == "C:\\song.acd",
+            "all search *.acd everywhere, drive in path");
+        Check(AllDrives.TopFiles(indexes, 2)[0].Name == "movie.mp4",
+            "all top files merged");
+        List<FileTypeStat> types = AllDrives.FileTypes(indexes);
+        Check(types.First(t => t.Extension == "acd").Count == 2 &&
+              types.First(t => t.Extension == "acd").Allocated == 1200,
+            "all file types merged");
+        Entry root = AllDrives.SyntheticRoot(indexes);
+        Check(root.Children.Count == 2 &&
+              root.TotalAllocated == 6300 &&
+              root.Children[0].Path == "D:\\",
+            "all synthetic root drive children biggest first");
+        string line = AllDrives.CountsLine(
+            new[] { ("C", c), ("D", d) }, n => n.ToString());
+        Check(line.Contains("C: 2 files") &&
+              line.Contains("D: 2 files"),
+            "all counts per drive line");
+        var quad = TabSessionState.Quad("ALL");
+        quad.Normalize();
+        Check(quad.Drive == "C" && quad.Paths.All(p => p == "C:\\"),
+            "all quad falls back to C panes");
+        var search = TabSessionState.Search("ALL");
+        search.Normalize();
+        Check(search.Drive == "ALL", "all search session keeps ALL");
+        var tree = TabSessionState.TreeSize("ALL");
+        tree.Normalize();
+        Check(tree.Drive == "ALL", "all treesize session keeps ALL");
+        IndexStore.ClearForTests();
+        IndexStore.DriveListOverride =
+            () => new List<string> { "C", "D" };
+        IndexStore.Register("C", c, new ScanStats());
+        Check(!IndexStore.AllReady() &&
+              IndexStore.ReadyIndexes().Count == 1,
+            "all ready indexes partial");
+        IndexStore.Register("D", d, new ScanStats());
+        Check(IndexStore.AllReady() &&
+              IndexStore.ReadyIndexes().Count == 2,
+            "all ready indexes complete");
+        IndexStore.ClearForTests();
+    }
+
     private static SearchIndex SyntheticIndex()
     {
         var records = new List<RawRecord>

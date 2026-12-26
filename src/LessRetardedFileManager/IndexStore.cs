@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace LessRetardedFileManager;
@@ -37,6 +38,7 @@ public static class IndexStore
         (List<UsnRecord> Records, long NextUsn)>? DeltaOverride;
     public static Func<Entry, (long Allocated, long Logical,
         DateTime ModifiedUtc)?>? SizeProbeOverride;
+    public static Func<List<string>>? DriveListOverride;
 
     public static event Action<string>? IndexReady;
 
@@ -351,6 +353,79 @@ public static class IndexStore
         }
     }
 
+    // Build 8 ALL / entire computer: fixed NTFS drives, each
+    // with its own persisted index + USN delta. Missing drives
+    // scan (cache-first), ready drives refresh differentially.
+    public static List<string> ListDrives()
+    {
+        if (DriveListOverride != null) return DriveListOverride();
+        var drives = new List<string>();
+        foreach (DriveInfo d in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (d.DriveType == DriveType.Fixed && d.IsReady &&
+                    d.DriveFormat.Equals("NTFS",
+                        StringComparison.OrdinalIgnoreCase))
+                    drives.Add(d.Name.Substring(0, 1)
+                        .ToUpperInvariant());
+            }
+            catch { }
+        }
+        if (drives.Count == 0) drives.Add("C");
+        drives.Sort();
+        return drives;
+    }
+
+    public static List<(string Drive, SearchIndex Index,
+        ScanStats Stats)> ReadyIndexes()
+    {
+        var ready = new List<(string, SearchIndex, ScanStats)>();
+        lock (Gate)
+        {
+            foreach (string drive in ListDrives())
+                if (Ready.TryGetValue(drive, out var hit))
+                    ready.Add((drive, hit.Index, hit.Stats));
+        }
+        return ready;
+    }
+
+    public static bool AllReady()
+    {
+        foreach (string drive in ListDrives())
+            if (!IsReady(drive)) return false;
+        return true;
+    }
+
+    // Scan/load every drive (sequential: one MFT at a time).
+    // Per-drive failures are collected, not fatal to the rest.
+    public static async Task<List<string>> ScanAllAsync(
+        Action<string, long>? progress = null,
+        bool forceRescan = false)
+    {
+        var failures = new List<string>();
+        foreach (string drive in ListDrives())
+        {
+            try
+            {
+                await ScanAsync(drive,
+                    n => progress?.Invoke(drive, n), forceRescan);
+            }
+            catch (Exception ex)
+            {
+                failures.Add(drive + ": " + ex.Message);
+            }
+        }
+        return failures;
+    }
+
+    public static async Task RefreshAllAsync()
+    {
+        foreach (string drive in ListDrives())
+            if (IsReady(drive))
+                await RefreshAsync(drive);
+    }
+
     public static void ClearForTests()
     {
         lock (Gate)
@@ -365,6 +440,7 @@ public static class IndexStore
         JournalOverride = null;
         DeltaOverride = null;
         SizeProbeOverride = null;
+        DriveListOverride = null;
     }
 }
 

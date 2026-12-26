@@ -24,6 +24,8 @@ public sealed class TabSessionState
 
     public static TabSessionState Quad(string drive, IEnumerable<string>? paths = null)
     {
+        // Quad panes are per-drive paths; ALL has no pane root.
+        if (AllDrives.IsAll(drive)) drive = "C";
         var state = new TabSessionState
         {
             Kind = TabKind.Quad,
@@ -62,6 +64,9 @@ public sealed class TabSessionState
         if (string.IsNullOrWhiteSpace(Drive)) Drive = "C";
         Drive = Drive.Trim().TrimEnd(':', '\\').ToUpperInvariant();
         if (Drive.Length == 0) Drive = "C";
+        // ALL is valid for Search/TreeSize, never for Quad.
+        if (Kind == TabKind.Quad && AllDrives.IsAll(Drive))
+            Drive = "C";
         Paths ??= new List<string>();
         if (Kind == TabKind.Quad)
         {

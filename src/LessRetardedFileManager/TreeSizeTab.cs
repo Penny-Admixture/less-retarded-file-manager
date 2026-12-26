@@ -36,9 +36,12 @@ public sealed class TreeSizeTab : UserControl
     private List<FileTypeStat> _typeRows = new List<FileTypeStat>();
     private List<Entry> _childRows = new List<Entry>();
 
+    public bool IsAll => AllDrives.IsAll(Drive);
+
     public TreeSizeTab(TabSessionState state)
     {
-        Drive = IndexStore.NormalizeDrive(state.Drive);
+        Drive = AllDrives.IsAll(state.Drive)
+            ? AllDrives.Key : IndexStore.NormalizeDrive(state.Drive);
         ColorHex = state.ColorHex;
         CustomTitle = state.Title == "TREESIZE" ? "" : state.Title;
         BackColor = HouseTheme.Wash;
@@ -53,12 +56,14 @@ public sealed class TreeSizeTab : UserControl
 
     public string TabTitle =>
         !string.IsNullOrWhiteSpace(CustomTitle) ? CustomTitle
+        : IsAll ? "TREESIZE ALL DRIVES"
         : "TREESIZE " + Drive + ":";
 
     public TabSessionState CaptureState()
     {
         TabSessionState state = TabSessionState.TreeSize(
-            Drive, _root?.Path ?? "");
+            Drive, _root == null || _root.Path == "ALL"
+                ? "" : _root.Path);
         state.Title = TabTitle;
         state.ColorHex = ColorHex;
         return state;
@@ -66,7 +71,8 @@ public sealed class TreeSizeTab : UserControl
 
     private void OnIndexReady(string drive)
     {
-        if (!string.Equals(drive, Drive, StringComparison.OrdinalIgnoreCase))
+        if (!IsAll && !string.Equals(drive, Drive,
+                StringComparison.OrdinalIgnoreCase))
             return;
         if (IsDisposed) return;
         if (InvokeRequired)
@@ -88,9 +94,18 @@ public sealed class TreeSizeTab : UserControl
 
         _upButton.Click += (s, e) =>
         {
-            if (_root != null &&
-                IndexStore.TryGet(Drive, out SearchIndex? index, out _) &&
-                index != null &&
+            if (_root == null) return;
+            // ALL: up from a drive root returns to whole computer.
+            if (IsAll && _root.Path.Length == 3 &&
+                _root.Path.EndsWith(":\\"))
+            {
+                RefreshFromIndex("");
+                return;
+            }
+            string owner = _root.Path.Length > 0
+                ? _root.Path.Substring(0, 1) : Drive;
+            if (IndexStore.TryGet(owner, out SearchIndex? index, out _) &&
+                index != null && _root != index.Root &&
                 index.ById.TryGetValue(_root.ParentId, out Entry? parent))
                 ShowRoot(parent);
         };
@@ -234,6 +249,44 @@ public sealed class TreeSizeTab : UserControl
 
     public void RefreshFromIndex(string rootPath)
     {
+        if (IsAll)
+        {
+            var ready = IndexStore.ReadyIndexes();
+            if (ready.Count == 0)
+            {
+                _headline.Text = "TREESIZE ALL DRIVES: NOT SCANNED YET *";
+                _rootLabel.Text = "Hit SCAN. Every drive loads its " +
+                    "persisted index + USN delta; missing drives scan.";
+                _treemap.Show(null);
+                return;
+            }
+            var indexes = ready.Select(r => r.Index).ToList();
+            _headline.Text = "TREESIZE ALL DRIVES: " +
+                Format.Bytes(indexes.Sum(i => i.TotalAllocated)) +
+                " ON DISK *";
+            _largestRows = AllDrives.TopFiles(indexes, 500);
+            _folderRows = AllDrives.TopFolders(indexes, 500);
+            _typeRows = AllDrives.FileTypes(indexes);
+            _largest.VirtualListSize = _largestRows.Count;
+            _folders.VirtualListSize = _folderRows.Count;
+            _types.VirtualListSize = _typeRows.Count;
+            Entry allRoot = AllDrives.SyntheticRoot(indexes);
+            if (!string.IsNullOrWhiteSpace(rootPath))
+            {
+                foreach (SearchIndex idx in indexes)
+                {
+                    Entry? hit = idx.Entries.FirstOrDefault(en =>
+                        en.IsDirectory && string.Equals(en.Path,
+                            rootPath,
+                            StringComparison.OrdinalIgnoreCase));
+                    if (hit != null) { allRoot = hit; break; }
+                }
+            }
+            ShowRoot(allRoot);
+            _rootLabel.Text += "  |  " + AllDrives.CountsLine(
+                ready.Select(r => (r.Drive, r.Index)), Format.Count);
+            return;
+        }
         if (!IndexStore.TryGet(Drive, out SearchIndex? index, out _) ||
             index == null || index.Root == null)
         {
@@ -278,7 +331,9 @@ public sealed class TreeSizeTab : UserControl
 
     private void ShowContaining(Entry entry)
     {
-        if (IndexStore.TryGet(Drive, out SearchIndex? index, out _) &&
+        string owner = entry.Path.Length > 0
+            ? entry.Path.Substring(0, 1) : Drive;
+        if (IndexStore.TryGet(owner, out SearchIndex? index, out _) &&
             index != null &&
             index.ById.TryGetValue(entry.ParentId, out Entry? parent))
             ShowRoot(parent);

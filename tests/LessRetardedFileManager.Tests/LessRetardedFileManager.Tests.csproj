@@ -16,5 +16,7 @@
     <Compile Include="..\..\src\LessRetardedFileManager\IndexPersistence.cs" Link="IndexPersistence.cs" />
     <Compile Include="..\..\src\LessRetardedFileManager\Usn.cs" Link="Usn.cs" />
     <Compile Include="..\..\src\LessRetardedFileManager\ShellLayout.cs" Link="ShellLayout.cs" />
+    <Compile Include="..\..\src\LessRetardedFileManager\GooseThemes.cs" Link="GooseThemes.cs" />
+    <Compile Include="..\..\src\LessRetardedFileManager\AllDrives.cs" Link="AllDrives.cs" />
   </ItemGroup>
 </Project>

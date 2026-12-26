@@ -51,3 +51,21 @@ Jump buttons (Penny 2026-12-26 03:12 EST, experiment):
 DESKTOP + PROJECTS (C:\Users\llm_development) in each quad
 pane left of back/up, path box shortens, C panes only,
 never non-C, history preserved so back returns.
+
+Build 8 / v0.5.0 (Penny 2026-12-26 03:14 + 03:15 EST):
+goose-qt Tab Colours gallery ported into Appearance: all
+75 exact schemes from goose_qt/ui/tab_colors.py GALLERY
+(name/family/background/text/accent, 10 families), cards with
+family + contrast ratio, quick brown fox, Button/accent/
+selected chips; click applies whole-app theme live, KEEP IT
+persists theme.json (ThemeName), CANCEL restores, house plum
+default/reset, transparency + picture mapping survive theme
+switches, protan warning warns never blocks. Derived panel/
+selected follow goose scheme() mixes.
+ALL / entire computer: drive dropdown gains ALL (C stays
+default). Search ALL spans every drive persisted index + USN
+delta, missing drives scan, Path column shows drive, counts
+per drive in headline/stats/top bar. TreeSize ALL: synthetic
+all-drives root (drive roots as children), merged largest
+500/folders/file-types, up from a drive root returns to whole
+computer. Quad panes remain per-drive (ALL quad -> C).

@@ -22,6 +22,9 @@ public sealed class ThemeSettings
     public string TextPicturePath { get; set; } = "";
     public string BackgroundPicturePath { get; set; } = "";
     public PictureFit BackgroundFit { get; set; } = PictureFit.Stretch;
+    // Build 8: goose-qt Tab Colours theme name when the colors
+    // came from the gallery; "" = house plum or hand-picked.
+    public string ThemeName { get; set; } = "";
 
     public static ThemeSettings HousePlum() => new ThemeSettings();
 
@@ -42,6 +45,7 @@ public sealed class ThemeSettings
         AccentHex = NormalizeHex(AccentHex, "#8E6FB8");
         TextPicturePath ??= "";
         BackgroundPicturePath ??= "";
+        ThemeName = (ThemeName ?? "").Trim();
     }
 
     public static string NormalizeHex(string? hex, string fallback)

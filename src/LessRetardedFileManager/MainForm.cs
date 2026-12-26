@@ -21,10 +21,13 @@ namespace LessRetardedFileManager;
 // Build 7 (Penny 2026-12-26 03:09 EST): left rail flipped to
 // a compact horizontal top bar above the tabs, tabs start at
 // the far left, and update is the house tiny U in the upper
-// right corner like the other apps.
+// right corner like the other apps. Build 8 (Penny
+// 2026-12-26 03:14/03:15 EST): goose-qt Tab Colours gallery
+// in Appearance (75 exact themes) + ALL / entire-computer
+// drive option for search and treesize.
 public sealed class MainForm : Form
 {
-    public const string BuildLabel = "Build 7";
+    public const string BuildLabel = "Build 8";
     public static string WindowTitle =>
         "Less Retarded File Manager v" + BinaryUpdate.CurrentVersion +
         " " + BuildLabel;
@@ -164,19 +167,15 @@ public sealed class MainForm : Form
 
         HouseTheme.StyleCombo(_drive, 14f);
         _drive.Height = 28;
-        foreach (DriveInfo d in DriveInfo.GetDrives())
-        {
-            try
-            {
-                if (d.DriveType == DriveType.Fixed && d.IsReady &&
-                    d.DriveFormat.Equals("NTFS", StringComparison.OrdinalIgnoreCase))
-                    _drive.Items.Add(d.Name.Substring(0, 1));
-            }
-            catch { }
-        }
-        if (_drive.Items.Count == 0) _drive.Items.Add("C");
-        _drive.SelectedIndex = 0;
-        _tip.SetToolTip(_drive, "Drive");
+        // Build 8: ALL / entire computer first, C stays default.
+        _drive.Items.Add(AllDrives.Key);
+        foreach (string letter in IndexStore.ListDrives())
+            _drive.Items.Add(letter);
+        int cIndex = _drive.Items.IndexOf("C");
+        _drive.SelectedIndex = cIndex >= 0 ? cIndex : 1;
+        _tip.SetToolTip(_drive,
+            "Drive. ALL = entire computer: search and treesize " +
+            "across every drive; quad panes stay per-drive.");
         _topBar.Controls.Add(_drive);
 
         _scanButton.Text = "* SCAN *";
@@ -194,7 +193,9 @@ public sealed class MainForm : Form
         {
             string drive = _drive.SelectedItem?.ToString() ?? "C";
             bool force = (ModifierKeys & Keys.Shift) != 0;
-            if (!force && IndexStore.IsReady(drive))
+            bool ready = AllDrives.IsAll(drive)
+                ? IndexStore.AllReady() : IndexStore.IsReady(drive);
+            if (!force && ready)
                 await RefreshDriveAsync(forceUi: true);
             else
                 await ScanDriveAsync(drive, force);
@@ -276,6 +277,22 @@ public sealed class MainForm : Form
             : "loading index " + drive + ": ...";
         try
         {
+            if (AllDrives.IsAll(drive))
+            {
+                List<string> failures = await IndexStore.ScanAllAsync(
+                    (d, n) =>
+                    {
+                        if (n % 65536 == 0 && !IsDisposed)
+                            BeginInvoke(new Action(() =>
+                                _stats.Text = d + " records " +
+                                    Format.Count(n)));
+                    }, forceRescan);
+                UpdateTopStats(drive);
+                if (failures.Count > 0)
+                    _stats.Text += " | failed: " +
+                        string.Join("; ", failures);
+                return;
+            }
             await IndexStore.ScanAsync(drive, n =>
             {
                 if (n % 65536 == 0 && !IsDisposed)
@@ -294,8 +311,15 @@ public sealed class MainForm : Form
         bool forceUi = false)
     {
         string drive = _drive.SelectedItem?.ToString() ?? "C";
-        if (!IndexStore.IsReady(drive)) return;
-        await IndexStore.RefreshAsync(drive);
+        if (AllDrives.IsAll(drive))
+        {
+            await IndexStore.RefreshAllAsync();
+        }
+        else
+        {
+            if (!IndexStore.IsReady(drive)) return;
+            await IndexStore.RefreshAsync(drive);
+        }
         if (!IsDisposed) UpdateTopStats(drive);
     }
 
@@ -303,16 +327,27 @@ public sealed class MainForm : Form
     {
         if (IsDisposed) return;
         string selected = _drive.SelectedItem?.ToString() ?? "C";
-        if (!string.Equals(drive, selected,
-                StringComparison.OrdinalIgnoreCase)) return;
+        if (!AllDrives.IsAll(selected) && !string.Equals(drive,
+                selected, StringComparison.OrdinalIgnoreCase)) return;
         if (InvokeRequired)
-            BeginInvoke(new Action(() => UpdateTopStats(drive)));
+            BeginInvoke(new Action(() => UpdateTopStats(selected)));
         else
-            UpdateTopStats(drive);
+            UpdateTopStats(selected);
     }
 
     private void UpdateTopStats(string drive)
     {
+        if (AllDrives.IsAll(drive))
+        {
+            var ready = IndexStore.ReadyIndexes();
+            if (ready.Count == 0) return;
+            _scanButton.Text = "* REFRESH *";
+            _stats.Text = "ALL: " + AllDrives.CountsLine(
+                ready.Select(r => (r.Drive, r.Index)),
+                Format.Count);
+            _tip.SetToolTip(_stats, _stats.Text);
+            return;
+        }
         if (!IndexStore.TryGet(drive, out SearchIndex? index,
                 out ScanStats? stats) || index == null ||
             stats == null)

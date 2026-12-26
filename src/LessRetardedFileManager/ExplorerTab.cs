@@ -47,15 +47,22 @@ public sealed class ExplorerTab : UserControl
     private readonly TreemapControl _treemap = new TreemapControl();
     private readonly Label _mapLabel = new Label();
 
+    public bool IsAll => AllDrives.IsAll(Drive);
+
     public ExplorerTab(string drive)
     {
-        Drive = drive;
+        Drive = AllDrives.IsAll(drive)
+            ? AllDrives.Key : IndexStore.NormalizeDrive(drive);
         BackColor = HouseTheme.Wash;
         Build();
         Resize += (s, e) => LayoutTab();
         IndexStore.IndexReady += OnIndexReady;
         Disposed += (s, e) => IndexStore.IndexReady -= OnIndexReady;
-        if (IndexStore.TryGet(Drive, out SearchIndex? cached, out ScanStats? stats)
+        if (IsAll)
+        {
+            ShowAllStats();
+        }
+        else if (IndexStore.TryGet(Drive, out SearchIndex? cached, out ScanStats? stats)
             && cached != null && stats != null)
         {
             _index = cached;
@@ -72,6 +79,7 @@ public sealed class ExplorerTab : UserControl
 
     public string TabTitle =>
         !string.IsNullOrWhiteSpace(CustomTitle) ? CustomTitle
+        : IsAll && _folder == null ? "SEARCH ALL DRIVES"
         : _folder != null && _folder.ParentId >= 0
             ? "SEARCH " + Drive + ": " + _folder.Name
             : "SEARCH " + Drive + ":\\";
@@ -87,9 +95,20 @@ public sealed class ExplorerTab : UserControl
 
     private void OnIndexReady(string drive)
     {
+        if (IsDisposed) return;
+        if (IsAll)
+        {
+            void ApplyAll()
+            {
+                ShowAllStats();
+                RefreshResults();
+            }
+            if (InvokeRequired) BeginInvoke(new Action(ApplyAll));
+            else ApplyAll();
+            return;
+        }
         if (!string.Equals(drive, Drive, StringComparison.OrdinalIgnoreCase))
             return;
-        if (IsDisposed) return;
         void Apply()
         {
             if (IndexStore.TryGet(Drive, out SearchIndex? index,
@@ -106,7 +125,8 @@ public sealed class ExplorerTab : UserControl
         else Apply();
     }
 
-    public string CurrentPath => _folder?.Path ?? Drive + ":\\";
+    public string CurrentPath =>
+        _folder?.Path ?? (IsAll ? "" : Drive + ":\\");
     public string Query => _search.Text;
 
     private void Build()
@@ -251,7 +271,10 @@ public sealed class ExplorerTab : UserControl
         {
             Entry? entry = Selected();
             if (entry != null && entry.IsDirectory)
-                OpenInNewTab?.Invoke(Drive, entry.Path);
+                OpenInNewTab?.Invoke(
+                    entry.Path.Length > 0
+                        ? entry.Path.Substring(0, 1) : Drive,
+                    entry.Path);
         });
         menu.Items.Add("Copy path", null, (s, e) =>
         {
@@ -324,9 +347,56 @@ public sealed class ExplorerTab : UserControl
             _results.Columns[2].Width - _results.Columns[3].Width;
     }
 
+    private void ShowAllStats()
+    {
+        var ready = IndexStore.ReadyIndexes();
+        List<string> drives = IndexStore.ListDrives();
+        if (ready.Count == 0)
+        {
+            _headline.Text = "ALL DRIVES: NOT SCANNED YET *";
+            _stats.Text = "Hit SCAN in the top bar. Every drive " +
+                "(" + string.Join(", ", drives) + ") loads its " +
+                "persisted index + USN delta; missing drives scan.";
+            return;
+        }
+        long files = ready.Sum(r => r.Index.FileCount);
+        long folders = ready.Sum(r => r.Index.FolderCount);
+        _headline.Text = Format.Count(files + folders) +
+            " ENTRIES, " + ready.Count + " OF " + drives.Count +
+            " DRIVES *";
+        _stats.Text = AllDrives.CountsLine(
+            ready.Select(r => (r.Drive, r.Index)), Format.Count) +
+            "\nSearch runs across every drive at once; the Path " +
+            "column shows which drive each hit lives on.";
+    }
+
     public async Task ScanAsync(Action<string> railStats)
     {
         if (_scanning) return;
+        if (IsAll)
+        {
+            _scanning = true;
+            _headline.Text = "LOADING EVERY DRIVE...";
+            try
+            {
+                List<string> failures =
+                    await IndexStore.ScanAllAsync((drive, n) =>
+                    {
+                        if (n % 65536 == 0 && !IsDisposed)
+                            BeginInvoke(new Action(() =>
+                                railStats(drive + " records\n" +
+                                    Format.Count(n))));
+                    });
+                ShowAllStats();
+                if (failures.Count > 0)
+                    _stats.Text += "\nFailed: " +
+                        string.Join("; ", failures);
+                RefreshResults();
+                _search.Focus();
+            }
+            finally { _scanning = false; }
+            return;
+        }
         if (IndexStore.TryGet(Drive, out SearchIndex? cached,
                 out ScanStats? cachedStats) && cached != null &&
             cachedStats != null)
@@ -395,6 +465,12 @@ public sealed class ExplorerTab : UserControl
             _forward.Clear();
         }
         _folder = folder;
+        // ALL mode: browsing a hit switches to that drive's
+        // index; search still spans every drive unless scoped.
+        if (IsAll && folder.Path.Length > 0 &&
+            IndexStore.TryGet(folder.Path.Substring(0, 1),
+                out SearchIndex? owner, out _) && owner != null)
+            _index = owner;
         _search.Text = "";
         BuildCrumbs();
         _treemap.Show(folder);
@@ -431,7 +507,7 @@ public sealed class ExplorerTab : UserControl
         foreach (Entry e in chain)
         {
             var b = HouseTheme.FlatButton(
-                e == _index.Root ? Drive + ":\\" : e.Name, 14f);
+                e == _index.Root ? e.Path : e.Name, 14f);
             b.AutoSize = true;
             b.Height = 28;
             b.Location = new Point(x, 1);
@@ -452,16 +528,22 @@ public sealed class ExplorerTab : UserControl
 
     private void RefreshResults()
     {
-        if (_index == null) return;
+        if (!IsAll && _index == null) return;
         if (_search.Text.Trim().Length == 0 &&
             _extension.Text.Trim().Length == 0 && MinSizeBytes() == 0)
         {
-            ShowChildren();
+            if (_folder != null) ShowChildren();
+            else { _shown = new List<Entry>(); ApplyList(); }
             return;
         }
         var sw = Stopwatch.StartNew();
-        _shown = _index.Search(_search.Text, _extension.Text,
-            MinSizeBytes(), null, CurrentSort(), 5000);
+        _shown = IsAll
+            ? AllDrives.Search(
+                IndexStore.ReadyIndexes().Select(r => r.Index),
+                _search.Text, _extension.Text, MinSizeBytes(),
+                CurrentSort(), 5000)
+            : _index!.Search(_search.Text, _extension.Text,
+                MinSizeBytes(), null, CurrentSort(), 5000);
         if (_scopeHere.Checked && _folder != null)
         {
             string prefix = _folder.Path.TrimEnd('\\') + "\\";
@@ -477,9 +559,16 @@ public sealed class ExplorerTab : UserControl
 
     private void ShowTop(bool files)
     {
-        if (_index == null) return;
+        if (!IsAll && _index == null) return;
         _search.Text = "";
-        _shown = files ? _index.TopFiles(2000) : _index.TopFolders(2000);
+        _shown = IsAll
+            ? (files
+                ? AllDrives.TopFiles(
+                    IndexStore.ReadyIndexes().Select(r => r.Index), 2000)
+                : AllDrives.TopFolders(
+                    IndexStore.ReadyIndexes().Select(r => r.Index), 2000))
+            : (files ? _index!.TopFiles(2000)
+                     : _index!.TopFolders(2000));
         ApplyList();
     }
 

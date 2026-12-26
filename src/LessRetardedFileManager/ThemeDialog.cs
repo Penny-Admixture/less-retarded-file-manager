@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
@@ -17,6 +18,9 @@ public sealed class ThemeDialog : Form
     private readonly Label _opacityLabel = new Label();
     private readonly Label _warning = new Label();
     private readonly PictureLabel _sample = new PictureLabel();
+    private readonly List<Action> _colorRefreshers = new List<Action>();
+    private readonly List<ThemeCard> _cards = new List<ThemeCard>();
+    private readonly Label _wearing = new Label();
 
     public ThemeSettings Result => _working;
 
@@ -27,7 +31,7 @@ public sealed class ThemeDialog : Form
             ?? ThemeSettings.HousePlum();
         _preview = preview;
         Text = "Appearance - Less Retarded File Manager";
-        Size = new Size(560, 700);
+        Size = new Size(1024, 740);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = HouseTheme.Wash;
         ForeColor = HouseTheme.Text;
@@ -135,8 +139,10 @@ public sealed class ThemeDialog : Form
             _working.AccentHex = plum.AccentHex;
             _working.TextPicturePath = "";
             _working.BackgroundPicturePath = "";
+            _working.ThemeName = "";
             _opacity.Value = (int)Math.Round(plum.Opacity * 100);
             _sample.SetPicture("");
+            RefreshColorRows();
             PushPreview();
             Refresh();
         };
@@ -152,6 +158,7 @@ public sealed class ThemeDialog : Form
         AcceptButton = ok;
         CancelButton = cancel;
 
+        AddGallery();
         UpdateOpacityLabel();
         UpdateWarning();
     }
@@ -206,6 +213,7 @@ public sealed class ThemeDialog : Form
                          dialog.Color.G.ToString("X2") +
                          dialog.Color.B.ToString("X2");
             set(hex);
+            _working.ThemeName = "";
             hexBox.Text = hex;
             swatch.BackColor = dialog.Color;
             PushPreview();
@@ -215,10 +223,16 @@ public sealed class ThemeDialog : Form
         {
             string hex = ThemeSettings.NormalizeHex(hexBox.Text, get());
             set(hex);
+            _working.ThemeName = "";
             hexBox.Text = hex;
             swatch.BackColor = TabColors.Parse(hex);
             PushPreview();
         };
+        _colorRefreshers.Add(() =>
+        {
+            hexBox.Text = get();
+            swatch.BackColor = TabColors.Parse(get());
+        });
         y += 40;
     }
 
@@ -267,6 +281,76 @@ public sealed class ThemeDialog : Form
         y += 40;
     }
 
+    // Build 8: goose-qt Tab Colours gallery, exact palettes.
+    // Click a card = whole-app theme, live preview behind the
+    // dialog; KEEP IT persists to theme.json, CANCEL restores.
+    // Transparency + picture layers survive the switch.
+    private void AddGallery()
+    {
+        var heading = new Label
+        {
+            Text = "GOOSE TAB COLOURS (" + GooseThemes.Gallery.Length + ")",
+            ForeColor = HouseTheme.AccentSoft,
+            Font = HouseTheme.HouseFont(17f),
+            AutoSize = false,
+        };
+        heading.SetBounds(576, 16, 420, 26);
+        Controls.Add(heading);
+        _wearing.ForeColor = HouseTheme.Text;
+        _wearing.Font = HouseTheme.HouseFont(14f);
+        _wearing.AutoSize = false;
+        _wearing.SetBounds(576, 44, 420, 24);
+        Controls.Add(_wearing);
+        var flow = new FlowLayoutPanel
+        {
+            AutoScroll = true,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            BackColor = HouseTheme.Wash,
+        };
+        flow.SetBounds(576, 72, 420, 612);
+        HouseTheme.Untheme(flow);
+        foreach (GooseTheme theme in GooseThemes.Gallery)
+        {
+            var card = new ThemeCard(theme)
+            {
+                Width = 392,
+                Height = 104,
+                Margin = new Padding(4),
+                Cursor = Cursors.Hand,
+            };
+            GooseTheme captured = theme;
+            card.Click += (s, e) =>
+            {
+                captured.ApplyTo(_working);
+                RefreshColorRows();
+                PushPreview();
+            };
+            _cards.Add(card);
+            flow.Controls.Add(card);
+        }
+        Controls.Add(flow);
+        UpdateWearing();
+    }
+
+    private void RefreshColorRows()
+    {
+        foreach (Action refresh in _colorRefreshers) refresh();
+    }
+
+    private void UpdateWearing()
+    {
+        _wearing.Text = _working.ThemeName.Length > 0
+            ? "Wearing: " + _working.ThemeName
+            : "Wearing: house plum / hand-picked";
+        foreach (ThemeCard card in _cards)
+        {
+            card.IsWearing = string.Equals(card.Theme.Name,
+                _working.ThemeName, StringComparison.OrdinalIgnoreCase);
+            card.Invalidate();
+        }
+    }
+
     private void UpdateOpacityLabel() =>
         _opacityLabel.Text = _opacity.Value + "%";
 
@@ -277,9 +361,72 @@ public sealed class ThemeDialog : Form
     {
         _working.Normalize();
         UpdateWarning();
+        UpdateWearing();
         _sample.ForeColor = TabColors.Parse(_working.ForegroundHex);
         _sample.SetPicture(_working.TextPicturePath);
         _sample.Invalidate();
         _preview(_working);
+    }
+}
+
+// One goose Tab Colours card, painted like the goose gallery:
+// name, family + contrast, quick brown fox, Button / accent /
+// selected chips in the scheme's own colors.
+public sealed class ThemeCard : Panel
+{
+    public GooseTheme Theme { get; }
+    public bool IsWearing { get; set; }
+
+    public ThemeCard(GooseTheme theme)
+    {
+        Theme = theme;
+        DoubleBuffered = true;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        Color bg = TabColors.Parse(Theme.BackgroundHex);
+        Color text = TabColors.Parse(Theme.TextHex);
+        Color accent = TabColors.Parse(Theme.AccentHex);
+        Color panel = TabColors.Parse(Theme.PanelHex);
+        Color selected = TabColors.Parse(Theme.SelectedHex);
+        using (var brush = new SolidBrush(bg))
+            g.FillRectangle(brush, ClientRectangle);
+        using (var pen = new Pen(IsWearing ? accent : panel,
+                   IsWearing ? 3f : 1f))
+            g.DrawRectangle(pen, 1, 1, Width - 3, Height - 3);
+        using Font nameFont = HouseTheme.HouseFont(19f);
+        using Font smallFont = HouseTheme.HouseFont(14f);
+        TextRenderer.DrawText(g, Theme.Name, nameFont,
+            new Rectangle(12, 6, Width - 24, 26), text,
+            TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+        TextRenderer.DrawText(g,
+            Theme.Family + "  -  contrast " +
+            Theme.Contrast.ToString("0.00") + ":1" +
+            (IsWearing ? "  -  WEARING" : ""),
+            smallFont, new Rectangle(12, 32, Width - 24, 20),
+            TabColors.Blend(text, bg, 0.25),
+            TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+        TextRenderer.DrawText(g,
+            "The quick brown fox, 0123456789", smallFont,
+            new Rectangle(12, 52, Width - 24, 20), text,
+            TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+        Chip(g, "Button", 12, panel, text, smallFont);
+        TextRenderer.DrawText(g, "accent", smallFont,
+            new Rectangle(96, 78, 70, 20), accent,
+            TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+        Chip(g, "selected", 168, selected, text, smallFont);
+    }
+
+    private static void Chip(Graphics g, string label, int x,
+        Color fill, Color text, Font font)
+    {
+        var rect = new Rectangle(x, 76, 76, 22);
+        using (var brush = new SolidBrush(fill))
+            g.FillRectangle(brush, rect);
+        TextRenderer.DrawText(g, label, font, rect, text,
+            TextFormatFlags.HorizontalCenter |
+            TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
     }
 }
