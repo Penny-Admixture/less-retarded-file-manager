@@ -22,8 +22,17 @@ Double-click run.bat, or:
 Runs as administrator on purpose: raw volume access needs it.
 Read-only. There is no delete button in v1 and that is deliberate.
 
-Pick a drive, hit SCAN, watch the whole drive index land in
-seconds. One scan feeds every tab; no tab rescans.
+Pick a drive and the index loads. First run scans the whole
+drive in seconds; after that the index persists per drive in
+%LOCALAPPDATA%\LessRetardedFileManager\index, so relaunch is
+instant and the NTFS USN journal differential catches up
+creates, deletes, renames, and resizes since last run. The
+rail shows index age and source (fresh scan, cached + USN
+delta with counts, or journal-wrapped full rescan). Live
+refresh runs every 5 seconds and on window focus. REFRESH
+button forces a differential; Shift-click forces a full MFT
+rescan. If the USN journal wrapped or reset, the app says so
+and rescans automatically. One index feeds every tab.
 
 Tabs (Build 5, Penny 2026-12-26). Opens with three: QUAD,
 SEARCH, TREESIZE.

@@ -11,8 +11,8 @@ state in %LOCALAPPDATA%, config override, Inno installer with
 Penny Admixture Start Menu group, release workflow plus local
 publish script. Admin carve-out declared in README.
 
-Later, only if Penny asks: USN journal live updates, content
-search, duplicate finder, delete to recycle bin.
+Later, only if Penny asks: content search, duplicate finder,
+delete to recycle bin.
 
 Build 5 / v0.2.0 (Penny 2026-12-26 02:35 EST): tab types.
 Default session = Quad (Q-DIR four-pane) + Search + TreeSize.
@@ -26,3 +26,16 @@ Appearance (Penny 2026-12-26 02:37 EST): clipboard/notes house
 style, transparency slider/presets, color first-class,
 picture-mapped text and background, live preview, plum
 default, theme.json persisted, protan contrast warning.
+
+Build 6 / v0.3.0 (Penny 2026-12-26 03:06 EST): persistent
+index + differential refresh. Per-drive compact binary cache
+in %LOCALAPPDATA%\LessRetardedFileManager\index (versioned,
+SHA-256 trailer, atomic write). Startup loads cache instantly
+and shows index age/source in the rail, then USN journal
+differential applies creates/deletes/renames/resizes since
+the saved journal ID + next USN. Journal wrapped/reset/no
+position = automatic full MFT rescan, said in the rail.
+Live USN refresh every 5s and on window focus; REFRESH
+button, Shift-click forces full rescan. Full scan captures
+journal position before scanning and replays the delta, so
+changes during the scan are not lost.

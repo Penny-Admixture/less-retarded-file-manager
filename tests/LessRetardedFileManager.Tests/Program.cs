@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Text;
 using LessRetardedFileManager;
 
@@ -31,6 +32,13 @@ internal static class Program
         TestSharedIndexScanOnce();
         TestFileTypeBreakdown();
         TestThemePersistence();
+        TestIndexPersistenceRoundtrip();
+        TestUsnDeltaApply();
+        TestUsnRecordParse();
+        TestJournalWrapValidation();
+        TestIndexAgeDisplay();
+        TestCacheLoadDifferential();
+        TestCacheWrapFallbackRescan();
         Console.WriteLine(_failures == 0 ? "ALL PASS" : _failures + " FAILURES");
         return _failures == 0 ? 0 : 1;
     }
@@ -389,5 +397,291 @@ internal static class Program
             "theme contrast ratio sane");
         Check(ThemeSettings.Deserialize("nope") == null,
             "theme garbage rejected");
+    }
+    private static SearchIndex SyntheticIndex()
+    {
+        var records = new List<RawRecord>
+        {
+            Raw(5, true, 5, ".", 0, 0),
+            Raw(10, true, 5, "Users", 0, 0),
+            Raw(11, false, 10, "song.mp4", 4096, 3000),
+            Raw(12, false, 10, "notes.txt", 4096, 100),
+        };
+        return IndexBuilder.Build(records, "C");
+    }
+
+    private static string TempDir()
+    {
+        string dir = Path.Combine(Path.GetTempPath(),
+            "lrfm-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    private static void TestIndexPersistenceRoundtrip()
+    {
+        string dir = TempDir();
+        SearchIndex index = SyntheticIndex();
+        var stats = new ScanStats
+        {
+            Drive = "C", RecordsRead = 4, ScanMs = 12,
+            VolumeLabel = "OS",
+        };
+        var meta = new IndexMeta
+        {
+            Drive = "C", SavedUtc = DateTime.UtcNow,
+            JournalId = 777, NextUsn = 123456, Source = "scan",
+        };
+        IndexPersistence.Save(dir, index, stats, meta);
+        PersistedIndex? back = IndexPersistence.TryLoad(dir, "C");
+        Check(back != null, "persist roundtrip loads");
+        Check(back!.Index.Entries.Count == 4,
+            "persist entry count kept");
+        Check(back.Index.ById[11].Path == "C:\\Users\\song.mp4",
+            "persist path rebuilt");
+        Check(back.Index.ById[11].Allocated == 4096,
+            "persist size kept");
+        Check(back.Index.Root != null &&
+              back.Index.Root.TotalAllocated == 8192,
+            "persist rollup rebuilt");
+        Check(back.Meta.JournalId == 777 &&
+              back.Meta.NextUsn == 123456,
+            "persist journal position kept");
+        Check(back.Stats.VolumeLabel == "OS",
+            "persist stats kept");
+        Check(IndexPersistence.TryLoad(dir, "D") == null,
+            "persist wrong drive rejected");
+        // Corrupt one payload byte: checksum must reject.
+        string path = IndexPersistence.FilePath(dir, "C");
+        byte[] bytes = File.ReadAllBytes(path);
+        bytes[40] ^= 0xFF;
+        File.WriteAllBytes(path, bytes);
+        Check(IndexPersistence.TryLoad(dir, "C") == null,
+            "persist checksum rejects corruption");
+        Directory.Delete(dir, true);
+    }
+
+    private static void TestUsnDeltaApply()
+    {
+        SearchIndex index = SyntheticIndex();
+        var records = new List<UsnRecord>
+        {
+            // create new file under Users
+            new UsnRecord { Id = 20, ParentId = 10,
+                Name = "new.mkv", Reason = UsnReason.FileCreate },
+            // rename notes.txt -> renamed.txt, moved to root
+            new UsnRecord { Id = 12, ParentId = 10,
+                Name = "notes.txt",
+                Reason = UsnReason.RenameOldName },
+            new UsnRecord { Id = 12, ParentId = 5,
+                Name = "renamed.txt",
+                Reason = UsnReason.RenameNewName },
+            // resize song.mp4
+            new UsnRecord { Id = 11, ParentId = 10,
+                Name = "song.mp4",
+                Reason = UsnReason.DataExtend | UsnReason.Close },
+            // delete a folder subtree (create then delete dir)
+            new UsnRecord { Id = 30, ParentId = 5, Name = "gone",
+                Reason = UsnReason.FileCreate,
+                FileAttributes = 0x10 },
+            new UsnRecord { Id = 31, ParentId = 30,
+                Name = "child.bin", Reason = UsnReason.FileCreate },
+        };
+        UsnJournal.ApplyDelta(index, records,
+            e => (8192L, 7000L, DateTime.UtcNow));
+        Check(index.ById.ContainsKey(20) &&
+              index.ById[20].Path == "C:\\Users\\new.mkv",
+            "usn create applied");
+        Check(index.ById[12].Path == "C:\\renamed.txt",
+            "usn rename+move applied");
+        Check(index.ById[11].Allocated == 8192,
+            "usn resize probed");
+        var deletes = new List<UsnRecord>
+        {
+            new UsnRecord { Id = 30, ParentId = 5, Name = "gone",
+                Reason = UsnReason.FileDelete,
+                FileAttributes = 0x10 },
+        };
+        UsnDeltaResult result =
+            UsnJournal.ApplyDelta(index, deletes, e => null);
+        Check(!index.ById.ContainsKey(30) &&
+              !index.ById.ContainsKey(31),
+            "usn delete removes subtree");
+        Check(result.Deleted == 2, "usn delete counted");
+        Check(index.Root!.TotalAllocated ==
+              index.ById[11].Allocated + index.ById[12].Allocated +
+              index.ById[20].Allocated,
+            "usn rollup after delta");
+    }
+
+    private static void TestUsnRecordParse()
+    {
+        string name = "hello.txt";
+        int nameBytes = name.Length * 2;
+        int length = 60 + nameBytes;
+        length = (length + 7) & ~7;
+        var buf = new byte[8 + length];
+        BitConverter.GetBytes(9999L).CopyTo(buf, 0); // next USN
+        int pos = 8;
+        BitConverter.GetBytes((uint)length).CopyTo(buf, pos);
+        BitConverter.GetBytes((ushort)2).CopyTo(buf, pos + 4);
+        BitConverter.GetBytes(42L | (3L << 48)).CopyTo(buf, pos + 8);
+        BitConverter.GetBytes(10L).CopyTo(buf, pos + 16);
+        BitConverter.GetBytes(5555L).CopyTo(buf, pos + 24);
+        BitConverter.GetBytes(UsnReason.FileCreate)
+            .CopyTo(buf, pos + 40);
+        BitConverter.GetBytes((ushort)nameBytes).CopyTo(buf, pos + 56);
+        BitConverter.GetBytes((ushort)60).CopyTo(buf, pos + 58);
+        Encoding.Unicode.GetBytes(name).CopyTo(buf, pos + 60);
+        List<UsnRecord> parsed =
+            UsnJournal.ParseRecords(buf, 8, buf.Length);
+        Check(parsed.Count == 1, "usn parse count");
+        Check(parsed[0].Id == 42, "usn parse id masks sequence");
+        Check(parsed[0].ParentId == 10, "usn parse parent");
+        Check(parsed[0].Name == name, "usn parse name");
+        Check(parsed[0].Usn == 5555, "usn parse usn");
+    }
+
+    private static void TestJournalWrapValidation()
+    {
+        var current = new UsnJournalData
+        {
+            JournalId = 7, FirstUsn = 1000, NextUsn = 5000,
+            LowestValidUsn = 1000,
+        };
+        Check(UsnJournal.Validate(7, 3000, current) == null,
+            "journal valid position ok");
+        Check(UsnJournal.Validate(7, 500, current) != null,
+            "journal wrapped rejected");
+        Check(UsnJournal.Validate(9, 3000, current) != null,
+            "journal reset id rejected");
+        Check(UsnJournal.Validate(7, 9000, current) != null,
+            "journal future usn rejected");
+        Check(UsnJournal.Validate(0, 0, current) != null,
+            "journal no position rejected");
+    }
+
+    private static void TestIndexAgeDisplay()
+    {
+        DateTime now = DateTime.UtcNow;
+        Check(IndexMeta.FormatAge(TimeSpan.FromSeconds(5)) ==
+            "just now", "age seconds");
+        Check(IndexMeta.FormatAge(TimeSpan.FromMinutes(12)) ==
+            "12m old", "age minutes");
+        Check(IndexMeta.FormatAge(TimeSpan.FromHours(3)) ==
+            "3.0h old", "age hours");
+        Check(IndexMeta.FormatAge(TimeSpan.FromDays(2)) ==
+            "2.0d old", "age days");
+        var cached = new IndexMeta
+        {
+            Source = "cache", SavedUtc = now.AddHours(-2),
+        };
+        Check(cached.IsStale(now), "cached unrefreshed is stale");
+        Check(cached.StatusLine(now).Contains("2.0h old"),
+            "status line shows age");
+        var diff = new IndexMeta
+        {
+            Source = "differential",
+            SavedUtc = now.AddMinutes(-1),
+            LastRefreshUtc = now,
+            LastDeltaCreated = 3, LastDeltaDeleted = 1,
+        };
+        Check(!diff.IsStale(now), "differential not stale");
+        Check(diff.StatusLine(now).Contains("USN delta (+3 -1"),
+            "status line shows delta");
+    }
+
+    private static void SeedCache(string dir, ulong journalId,
+        long nextUsn)
+    {
+        IndexPersistence.Save(dir, SyntheticIndex(),
+            new ScanStats { Drive = "C", RecordsRead = 4 },
+            new IndexMeta
+            {
+                Drive = "C",
+                SavedUtc = DateTime.UtcNow.AddHours(-1),
+                JournalId = journalId, NextUsn = nextUsn,
+                Source = "scan",
+            });
+    }
+
+    private static void TestCacheLoadDifferential()
+    {
+        string dir = TempDir();
+        SeedCache(dir, 7, 3000);
+        IndexStore.ClearForTests();
+        IndexStore.PersistenceDirOverride = dir;
+        int scans = 0;
+        IndexStore.ScannerOverride = (drive, progress) =>
+        {
+            scans++;
+            return (SyntheticIndex(),
+                new ScanStats { Drive = drive });
+        };
+        IndexStore.JournalOverride = drive => new UsnJournalData
+        {
+            JournalId = 7, FirstUsn = 1000, NextUsn = 4000,
+            LowestValidUsn = 1000,
+        };
+        IndexStore.DeltaOverride = (drive, journalId, start) =>
+            (new List<UsnRecord>
+            {
+                new UsnRecord { Id = 20, ParentId = 10,
+                    Name = "caught-up.mkv",
+                    Reason = UsnReason.FileCreate },
+            }, 4000L);
+        IndexStore.SizeProbeOverride =
+            e => (4096L, 100L, DateTime.UtcNow);
+        var (index, _) = IndexStore.ScanAsync("C")
+            .GetAwaiter().GetResult();
+        Check(scans == 0, "cache load skips full scan");
+        Check(index.ById.ContainsKey(20),
+            "cache differential applied on load");
+        IndexMeta? meta = IndexStore.TryGetMeta("C");
+        Check(meta != null && meta.Source == "differential",
+            "cache meta differential");
+        Check(meta!.NextUsn == 4000,
+            "cache journal position advanced");
+        // Live refresh with empty delta stays current.
+        IndexStore.DeltaOverride = (drive, journalId, start) =>
+            (new List<UsnRecord>(), 4000L);
+        Check(IndexStore.RefreshAsync("C")
+            .GetAwaiter().GetResult(), "live refresh ok");
+        IndexStore.ClearForTests();
+        Directory.Delete(dir, true);
+    }
+
+    private static void TestCacheWrapFallbackRescan()
+    {
+        string dir = TempDir();
+        SeedCache(dir, 7, 500); // saved USN behind FirstUsn
+        IndexStore.ClearForTests();
+        IndexStore.PersistenceDirOverride = dir;
+        int scans = 0;
+        IndexStore.ScannerOverride = (drive, progress) =>
+        {
+            scans++;
+            return (SyntheticIndex(),
+                new ScanStats { Drive = drive });
+        };
+        IndexStore.JournalOverride = drive => new UsnJournalData
+        {
+            JournalId = 7, FirstUsn = 1000, NextUsn = 4000,
+            LowestValidUsn = 1000,
+        };
+        IndexStore.DeltaOverride = (drive, journalId, start) =>
+            (new List<UsnRecord>(), 4000L);
+        var (index, _) = IndexStore.ScanAsync("C")
+            .GetAwaiter().GetResult();
+        Check(scans == 1, "journal wrap forces full rescan");
+        IndexMeta? meta = IndexStore.TryGetMeta("C");
+        Check(meta != null &&
+              meta.Source == "journal-wrap-rescan",
+            "wrap fallback said in meta");
+        Check(meta!.StatusLine(DateTime.UtcNow)
+            .Contains("wrapped"), "wrap status line plain");
+        Check(index.Entries.Count == 4, "wrap rescan index live");
+        IndexStore.ClearForTests();
+        Directory.Delete(dir, true);
     }
 }

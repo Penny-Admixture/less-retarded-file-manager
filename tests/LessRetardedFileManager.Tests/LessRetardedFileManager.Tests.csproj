@@ -12,5 +12,8 @@
     <Compile Include="..\..\src\LessRetardedFileManager\Session.cs" Link="Session.cs" />
     <Compile Include="..\..\src\LessRetardedFileManager\IndexStore.cs" Link="IndexStore.cs" />
     <Compile Include="..\..\src\LessRetardedFileManager\Theme.cs" Link="Theme.cs" />
+    <Compile Include="..\..\src\LessRetardedFileManager\AppPaths.cs" Link="AppPaths.cs" />
+    <Compile Include="..\..\src\LessRetardedFileManager\IndexPersistence.cs" Link="IndexPersistence.cs" />
+    <Compile Include="..\..\src\LessRetardedFileManager\Usn.cs" Link="Usn.cs" />
   </ItemGroup>
 </Project>

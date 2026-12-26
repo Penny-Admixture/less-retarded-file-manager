@@ -14,10 +14,13 @@ namespace LessRetardedFileManager;
 // transparent plum (Penny 2026-12-23). Build 5 tab types
 // (Penny 2026-12-26): Quad four-pane, Search, TreeSize. Default
 // session is one of each; multiple Quad tabs allowed. Every tab
-// shares one in-RAM MFT index per drive via IndexStore.
+// shares one MFT index per drive via IndexStore. Build 6: the
+// index persists in LOCALAPPDATA, relaunch loads it instantly,
+// USN journal differential catches it up, live refresh on a
+// timer and on focus; journal wrap = automatic full rescan.
 public sealed class MainForm : Form
 {
-    public const string BuildLabel = "Build 5";
+    public const string BuildLabel = "Build 6";
     public static string WindowTitle =>
         "Less Retarded File Manager v" + BinaryUpdate.CurrentVersion +
         " " + BuildLabel;
@@ -41,6 +44,8 @@ public sealed class MainForm : Form
     private double _detailsRatio = 0.24;
     private bool _draggingSplitter;
     private readonly List<Panel> _stripCovers = new List<Panel>();
+    private readonly System.Windows.Forms.Timer _refreshTimer =
+        new System.Windows.Forms.Timer { Interval = 5000 };
 
     private static string StatePath => AppPaths.StatePath;
 
@@ -106,7 +111,21 @@ public sealed class MainForm : Form
         LoadBackgroundPicture(HouseTheme.Current.BackgroundPicturePath);
         _details.Show(null, null);
         LayoutShell();
-        Shown += (s, e) => LayoutShell();
+        IndexStore.IndexReady += OnIndexReadyRail;
+        FormClosed += (s, e) =>
+            IndexStore.IndexReady -= OnIndexReadyRail;
+        _refreshTimer.Tick += async (s, e) =>
+            await RefreshDriveAsync();
+        Activated += async (s, e) => await RefreshDriveAsync();
+        Shown += async (s, e) =>
+        {
+            LayoutShell();
+            _refreshTimer.Start();
+            // Build 6: load persisted index instantly (or one
+            // scan the first time), then USN catch-up.
+            await ScanDriveAsync(
+                _drive.SelectedItem?.ToString() ?? "C");
+        };
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -170,8 +189,18 @@ public sealed class MainForm : Form
         _scanButton.FlatAppearance.BorderColor = HouseTheme.AccentText;
         _scanButton.FlatAppearance.BorderSize = 2;
         _scanButton.Cursor = Cursors.Hand;
+        _tip.SetToolTip(_scanButton,
+            "Load/refresh the index (cached + USN differential). " +
+            "Shift-click forces a full MFT rescan.");
         _scanButton.Click += async (s, e) =>
-            await ScanDriveAsync(_drive.SelectedItem?.ToString() ?? "C");
+        {
+            string drive = _drive.SelectedItem?.ToString() ?? "C";
+            bool force = (ModifierKeys & Keys.Shift) != 0;
+            if (!force && IndexStore.IsReady(drive))
+                await RefreshDriveAsync(forceUi: true);
+            else
+                await ScanDriveAsync(drive, force);
+        };
         _rail.Controls.Add(_scanButton);
 
         StyleRailButton(_newQuadButton, "+ QUAD");
@@ -193,7 +222,7 @@ public sealed class MainForm : Form
         _railStats.ForeColor = HouseTheme.Muted;
         _railStats.Font = HouseTheme.MonoFont(10f);
         _railStats.AutoSize = false;
-        _railStats.Height = 180;
+        _railStats.Height = 220;
         _rail.Controls.Add(_railStats);
 
         bool devMode = SelfUpdate.ResolvedMode() == UpdateMode.Dev;
@@ -238,27 +267,66 @@ public sealed class MainForm : Form
         button.Cursor = Cursors.Hand;
     }
 
-    // One scan per drive feeds every tab type. Already-scanned
-    // drives return instantly from IndexStore.
-    private async System.Threading.Tasks.Task ScanDriveAsync(string drive)
+    // One index per drive feeds every tab type. Build 6:
+    // persisted cache loads instantly, USN differential
+    // catches up, journal wrap falls back to full rescan.
+    private async System.Threading.Tasks.Task ScanDriveAsync(
+        string drive, bool forceRescan = false)
     {
-        _railStats.Text = "scanning " + drive + ": ...";
+        _railStats.Text = forceRescan
+            ? "full rescan " + drive + ": ..."
+            : "loading index " + drive + ": ...";
         try
         {
-            var (index, stats) = await IndexStore.ScanAsync(drive, n =>
+            await IndexStore.ScanAsync(drive, n =>
             {
                 if (n % 65536 == 0 && !IsDisposed)
                     BeginInvoke(new Action(() =>
                         _railStats.Text = "records\n" + Format.Count(n)));
-            });
-            _railStats.Text = "scan\n" + stats.ScanMs.ToString("N0") +
-                " ms\n\nrecords\n" + Format.Count(stats.RecordsRead) +
-                "\n\nfiles\n" + Format.Count(index.FileCount);
+            }, forceRescan);
+            UpdateRailStats(drive);
         }
         catch (Exception ex)
         {
             _railStats.Text = "SCAN FAILED\n" + ex.Message;
         }
+    }
+
+    private async System.Threading.Tasks.Task RefreshDriveAsync(
+        bool forceUi = false)
+    {
+        string drive = _drive.SelectedItem?.ToString() ?? "C";
+        if (!IndexStore.IsReady(drive)) return;
+        await IndexStore.RefreshAsync(drive);
+        if (!IsDisposed) UpdateRailStats(drive);
+    }
+
+    private void OnIndexReadyRail(string drive)
+    {
+        if (IsDisposed) return;
+        string selected = _drive.SelectedItem?.ToString() ?? "C";
+        if (!string.Equals(drive, selected,
+                StringComparison.OrdinalIgnoreCase)) return;
+        if (InvokeRequired)
+            BeginInvoke(new Action(() => UpdateRailStats(drive)));
+        else
+            UpdateRailStats(drive);
+    }
+
+    private void UpdateRailStats(string drive)
+    {
+        if (!IndexStore.TryGet(drive, out SearchIndex? index,
+                out ScanStats? stats) || index == null ||
+            stats == null)
+            return;
+        IndexMeta? meta = IndexStore.TryGetMeta(drive);
+        _scanButton.Text = "* REFRESH *";
+        _railStats.Text =
+            (meta?.StatusLine(DateTime.UtcNow) ?? "index: ready") +
+            "\n\nfiles\n" + Format.Count(index.FileCount) +
+            "\nfolders\n" + Format.Count(index.FolderCount) +
+            "\nrecords\n" + Format.Count(stats.RecordsRead) +
+            "\nscan\n" + stats.ScanMs.ToString("N0") + " ms";
     }
 
     private void LoadTheme()

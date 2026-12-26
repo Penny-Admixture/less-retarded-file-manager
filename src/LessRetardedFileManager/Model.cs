@@ -248,6 +248,28 @@ public static class IndexBuilder
             index.Entries.Add(e);
         }
 
+        RebuildTree(index);
+        return index;
+    }
+
+    // (Re)link children, resolve paths, roll up totals, recount.
+    // Used after build, after loading a persisted index, and
+    // after applying USN deltas. Resets Path/Children/Totals so
+    // renames and moves resolve fresh.
+    public static void RebuildTree(SearchIndex index)
+    {
+        string drive = index.Drive;
+        index.ById.Clear();
+        foreach (Entry e in index.Entries)
+        {
+            e.Children.Clear();
+            e.Path = "";
+            e.TotalAllocated = e.IsDirectory ? 0 : e.Allocated;
+            e.TotalLogical = e.IsDirectory ? 0 : e.Logical;
+            index.ById[e.Id] = e;
+        }
+        index.Root = null;
+
         // Root of an NTFS volume is record 5, name ".".
         if (index.ById.TryGetValue(5, out Entry? root))
         {
@@ -352,7 +374,11 @@ public static class IndexBuilder
             index.TotalAllocated = index.Root.TotalAllocated;
             index.TotalLogical = index.Root.TotalLogical;
         }
-        return index;
+        else
+        {
+            index.TotalAllocated = index.Entries.Sum(e => e.Allocated);
+            index.TotalLogical = index.Entries.Sum(e => e.Logical);
+        }
     }
 
 }

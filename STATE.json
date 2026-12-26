@@ -1,5 +1,5 @@
 {
-  "build": 5,
+  "build": 6,
   "commit": "75bec8d",
   "live_scan_20261223": {
     "files": 2682233,
@@ -23,12 +23,13 @@
   "repo": "https://github.com/Penny-Admixture/less-retarded-file-manager",
   "setup_bytes": 66831948,
   "setup_sha256": "d2cda4f28c92631a563a2e09e3886f78c31fd3ad477108d5b3a6b89afe109cbb",
-  "status": "v0.2.0-build5-quad-search-treesize-tabs",
-  "tests": "MFT+session ALL PASS on VM (default trio, multiple quads roundtrip, legacy migration, shared index scan-once same instance, file types); app build 0/0",
+  "status": "v0.3.0-build6-persistent-index-usn-differential",
+  "tests": "ALL PASS 106 checks incl persist roundtrip/checksum, USN delta create/rename/delete-subtree/resize, USN record parse, journal-wrap validation, age display, cache-load differential, wrap fallback rescan; app build 0 warnings 0 errors",
   "ui_build2": "solid wash 0.97 opacity no TransparencyKey; AutoScale Dpi; rail 172 full labels; headline unclipped; full-width search row + filter row; proportional columns; details 320-470px with instructive empty state; size-map label unclipped",
   "ui_build3": "pixel-unit fonts (no point/DPI double-scale), AutoScale None, DpiUnaware, opaque wash, dark rail orange stripe, prominent U UPDATE under +TAB, headline 25px, details empty state; proof build3-proof.png viewed clean",
   "ui_build4": "monochrome dark kawaii transparent plum: wash #17101F panel #241831 border #4A3560 text #E8DFF2 accent #8E6FB8, opacity 0.88, plum tab shades, rounded buttons, sparkles, old rainbow state colors migrate to plum; proof build4-proof.png viewed (DrawToBitmap tab-strip white is capture artifact, plum strip covers bounds-verified)",
   "ui_build5": "tab types Quad/Search/TreeSize, default trio, multiple quads, rename F2/right-click, session restore incl legacy migration, IndexStore shared MFT index scan-once, drag-copy between panes, treesize largest500/folders/file-types; VM build 0 warnings 0 errors; tests ALL PASS incl session/shared-index/file-types; live GUI unverified, needs Penny PC U update; appearance: transparency slider/presets, color pickers fg/bg/panel/accent, picture-mapped text (TextureBrush rail title + preview) and background (stretch/tile/center), live preview, cancel restores, theme.json persisted, protan contrast warning",
   "updater": "house template: mandatory SHA256, version compare, rollback, state in LOCALAPPDATA, config override, Inno Penny Admixture group, admin carve-out declared",
-  "version": "0.2.0"
+  "version": "0.3.0",
+  "ui_build6": "persistent per-drive index LOCALAPPDATA index dir versioned SHA256 atomic; startup instant cache load + rail age/source; USN differential creates/deletes/renames/resizes; journal wrap/reset auto full rescan said in rail; live refresh 5s + focus; REFRESH button shift-click full rescan; live GUI/USN on Penny PC unverified"
 }
