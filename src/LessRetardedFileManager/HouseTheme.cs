@@ -18,21 +18,53 @@ namespace LessRetardedFileManager;
 // buttons, sparse sparkle glyphs, cute empty states.
 public static class HouseTheme
 {
-    public static readonly Color Wash = Color.FromArgb(0x17, 0x10, 0x1F);
-    public static readonly Color Panel = Color.FromArgb(0x24, 0x18, 0x31);
-    public static readonly Color PanelAlt = Color.FromArgb(0x2E, 0x1F, 0x3F);
-    public static readonly Color Border = Color.FromArgb(0x4A, 0x35, 0x60);
-    public static readonly Color Text = Color.FromArgb(0xE8, 0xDF, 0xF2);
-    public static readonly Color Muted = Color.FromArgb(0xB3, 0xA3, 0xC7);
-    public static readonly Color Fore = Color.FromArgb(0xD9, 0xC7, 0xF2);
-    public static readonly Color GhostOutline = Color.FromArgb(0x6B, 0x55, 0x85);
-    public static readonly Color Accent = Color.FromArgb(0x8E, 0x6F, 0xB8);
-    public static readonly Color AccentSoft = Color.FromArgb(0xA5, 0x8F, 0xC9);
-    public static readonly Color AccentText = Color.FromArgb(0x1D, 0x12, 0x29);
+    public static Color Wash { get; private set; } = Color.FromArgb(0x17, 0x10, 0x1F);
+    public static Color Panel { get; private set; } = Color.FromArgb(0x24, 0x18, 0x31);
+    public static Color PanelAlt { get; private set; } = Color.FromArgb(0x2E, 0x1F, 0x3F);
+    public static Color Border { get; private set; } = Color.FromArgb(0x4A, 0x35, 0x60);
+    public static Color Text { get; private set; } = Color.FromArgb(0xE8, 0xDF, 0xF2);
+    public static Color Muted { get; private set; } = Color.FromArgb(0xB3, 0xA3, 0xC7);
+    public static Color Fore { get; private set; } = Color.FromArgb(0xD9, 0xC7, 0xF2);
+    public static Color GhostOutline { get; private set; } = Color.FromArgb(0x6B, 0x55, 0x85);
+    public static Color Accent { get; private set; } = Color.FromArgb(0x8E, 0x6F, 0xB8);
+    public static Color AccentSoft { get; private set; } = Color.FromArgb(0xA5, 0x8F, 0xC9);
+    public static Color AccentText { get; private set; } = Color.FromArgb(0x1D, 0x12, 0x29);
     // Legacy names kept so call sites compile; all plum now.
-    public static readonly Color AccentBlue = Accent;
-    public static readonly Color Amber = AccentSoft;
-    public static readonly Color Cyan = AccentSoft;
+    public static Color AccentBlue => Accent;
+    public static Color Amber => AccentSoft;
+    public static Color Cyan => AccentSoft;
+
+    public static ThemeSettings Current { get; private set; } =
+        ThemeSettings.HousePlum();
+
+    private static Color ParseHex(string hex) => TabColors.Parse(hex);
+
+    private static Color BlendToward(Color a, Color b, double t) =>
+        Color.FromArgb(
+            (int)(a.R + (b.R - a.R) * t),
+            (int)(a.G + (b.G - a.G) * t),
+            (int)(a.B + (b.B - a.B) * t));
+
+    // Color as a first-class citizen: foreground, background,
+    // panel, and accent are Penny's picks; the rest of the
+    // palette derives from them so the whole shell follows.
+    public static void Apply(ThemeSettings settings)
+    {
+        settings.Normalize();
+        Current = settings;
+        Text = ParseHex(settings.ForegroundHex);
+        Fore = BlendToward(Text, ParseHex(settings.AccentHex), 0.25);
+        Muted = BlendToward(Text, ParseHex(settings.BackgroundHex), 0.35);
+        Wash = ParseHex(settings.BackgroundHex);
+        Panel = ParseHex(settings.PanelHex);
+        PanelAlt = BlendToward(Panel, ParseHex(settings.AccentHex), 0.22);
+        Accent = ParseHex(settings.AccentHex);
+        AccentSoft = BlendToward(Accent, Text, 0.35);
+        Border = BlendToward(Panel, Accent, 0.45);
+        GhostOutline = BlendToward(Panel, Accent, 0.65);
+        AccentText = ThemeSettings.Luminance(settings.AccentHex) > 0.35
+            ? Color.FromArgb(0x1D, 0x12, 0x29) : Text;
+    }
 
     private static PrivateFontCollection? _fonts;
 
@@ -81,7 +113,7 @@ public static class HouseTheme
     {
         form.TransparencyKey = Color.Empty;
         form.BackColor = Wash;
-        form.Opacity = 0.88;
+        form.Opacity = Current.Opacity;
     }
 
     private const int DwmwaCaptionColor = 35;
@@ -191,5 +223,65 @@ public static class HouseTheme
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         };
+    }
+}
+
+
+// Text mapped to a picture, Penny Marie Notes style: glyphs
+// are filled with the image itself via a texture brush, so
+// the picture shows through the letterforms. Falls back to
+// flat foreground color when no picture is picked or the file
+// is missing.
+public sealed class PictureLabel : Label
+{
+    private Image? _picture;
+    private string _picturePath = "";
+
+    public void SetPicture(string? path)
+    {
+        if (string.Equals(path, _picturePath,
+                StringComparison.OrdinalIgnoreCase)) return;
+        _picturePath = path ?? "";
+        _picture?.Dispose();
+        _picture = null;
+        try
+        {
+            if (_picturePath.Length > 0 && File.Exists(_picturePath))
+            {
+                // Copy via stream so the file is never locked.
+                using var stream = new FileStream(_picturePath,
+                    FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using Image loaded = Image.FromStream(stream);
+                _picture = new Bitmap(loaded);
+            }
+        }
+        catch { _picture = null; }
+        Invalidate();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (_picture == null)
+        {
+            base.OnPaint(e);
+            return;
+        }
+        e.Graphics.SmoothingMode =
+            System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using var brush = new TextureBrush(
+            _picture, System.Drawing.Drawing2D.WrapMode.Tile);
+        var format = new StringFormat
+        {
+            Alignment = StringAlignment.Near,
+            LineAlignment = StringAlignment.Near,
+        };
+        e.Graphics.DrawString(Text, Font, brush,
+            new RectangleF(0, 0, Width, Height), format);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _picture?.Dispose();
+        base.Dispose(disposing);
     }
 }

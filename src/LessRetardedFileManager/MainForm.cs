@@ -10,12 +10,14 @@ namespace LessRetardedFileManager;
 
 // Shell transplanted from Less Retarded PowerShell: ghost window,
 // owner-drawn color tabs that wrap, cluster buttons, notebook
-// side pane repurposed as file details. Monochrome dark
-// kawaii transparent plum (Penny 2026-12-23). Search is the superpower inside the file
-// manager: every tab browses and searches the in-RAM MFT index.
+// side pane repurposed as file details. Monochrome dark kawaii
+// transparent plum (Penny 2026-12-23). Build 5 tab types
+// (Penny 2026-12-26): Quad four-pane, Search, TreeSize. Default
+// session is one of each; multiple Quad tabs allowed. Every tab
+// shares one in-RAM MFT index per drive via IndexStore.
 public sealed class MainForm : Form
 {
-    public const string BuildLabel = "Build 4";
+    public const string BuildLabel = "Build 5";
     public static string WindowTitle =>
         "Less Retarded File Manager v" + BinaryUpdate.CurrentVersion +
         " " + BuildLabel;
@@ -26,20 +28,19 @@ public sealed class MainForm : Form
     private readonly Panel _splitter = new Panel();
     private readonly ComboBox _drive = new ComboBox();
     private readonly Button _scanButton = new Button();
-    private readonly Button _newTabButton = new Button();
+    private readonly Button _newQuadButton = new Button();
+    private readonly Button _newSearchButton = new Button();
+    private readonly Button _newTreeSizeButton = new Button();
     private readonly Button _updateButton = new Button();
+    private readonly Button _appearanceButton = new Button();
+    private readonly PictureLabel _railTitle = new PictureLabel();
+    private Image? _backgroundPicture;
+    private string _backgroundPicturePath = "";
     private readonly Label _railStats = new Label();
     private readonly ToolTip _tip = new ToolTip();
     private double _detailsRatio = 0.24;
     private bool _draggingSplitter;
     private readonly List<Panel> _stripCovers = new List<Panel>();
-
-    private sealed class TabState
-    {
-        public string Drive { get; set; } = "C";
-        public string Path { get; set; } = "";
-        public string ColorHex { get; set; } = "#6D4C9F";
-    }
 
     private static string StatePath => AppPaths.StatePath;
 
@@ -50,6 +51,7 @@ public sealed class MainForm : Form
         Size = new Size(1520, 900);
         MinimumSize = new Size(1120, 640);
         AutoScaleMode = AutoScaleMode.None;
+        LoadTheme();
         HouseTheme.ApplyGhostShell(this);
         KeyPreview = true;
         KeyDown += MainForm_KeyDown;
@@ -101,6 +103,7 @@ public sealed class MainForm : Form
         if (updateStatus != null)
             Shown += (s, e) => MessageBox.Show(this, updateStatus,
                 "Less Retarded File Manager");
+        LoadBackgroundPicture(HouseTheme.Current.BackgroundPicturePath);
         _details.Show(null, null);
         LayoutShell();
         Shown += (s, e) => LayoutShell();
@@ -124,15 +127,13 @@ public sealed class MainForm : Form
         };
         stripe.Name = "stripe";
         _rail.Controls.Add(stripe);
-        var title = new Label
-        {
-            Text = "LESS RETARDED\nFILE MANAGER *",
-            ForeColor = HouseTheme.Text,
-            Font = HouseTheme.HouseFont(19f),
-            AutoSize = false,
-            Height = 84,
-        };
-        _rail.Controls.Add(title);
+        _railTitle.Text = "LESS RETARDED\nFILE MANAGER *";
+        _railTitle.ForeColor = HouseTheme.Text;
+        _railTitle.Font = HouseTheme.HouseFont(19f);
+        _railTitle.AutoSize = false;
+        _railTitle.Height = 84;
+        _railTitle.SetPicture(HouseTheme.Current.TextPicturePath);
+        _rail.Controls.Add(_railTitle);
 
         var driveLabel = new Label
         {
@@ -170,27 +171,24 @@ public sealed class MainForm : Form
         _scanButton.FlatAppearance.BorderSize = 2;
         _scanButton.Cursor = Cursors.Hand;
         _scanButton.Click += async (s, e) =>
-        {
-            ExplorerTab? tab = CurrentTab();
-            string drive = _drive.SelectedItem?.ToString() ?? "C";
-            if (tab == null || tab.Drive != drive)
-                tab = NewTab(drive, null);
-            await tab.ScanAsync(t => _railStats.Text = t);
-        };
+            await ScanDriveAsync(_drive.SelectedItem?.ToString() ?? "C");
         _rail.Controls.Add(_scanButton);
 
-        _newTabButton.Text = "+ TAB";
-        _newTabButton.Height = 40;
-        _newTabButton.FlatStyle = FlatStyle.Flat;
-        _newTabButton.BackColor = HouseTheme.Panel;
-        _newTabButton.ForeColor = HouseTheme.Text;
-        _newTabButton.Font = HouseTheme.HouseFont(17f);
-        _newTabButton.FlatAppearance.BorderColor = HouseTheme.Accent;
-        _newTabButton.FlatAppearance.BorderSize = 2;
-        _newTabButton.Cursor = Cursors.Hand;
-        _newTabButton.Click += (s, e) =>
-            NewTab(_drive.SelectedItem?.ToString() ?? "C", null);
-        _rail.Controls.Add(_newTabButton);
+        StyleRailButton(_newQuadButton, "+ QUAD");
+        _newQuadButton.Click += (s, e) => AddTab(
+            TabSessionState.Quad(_drive.SelectedItem?.ToString() ?? "C"));
+        _rail.Controls.Add(_newQuadButton);
+        StyleRailButton(_newSearchButton, "+ SEARCH");
+        _newSearchButton.Click += (s, e) => AddTab(
+            TabSessionState.Search(_drive.SelectedItem?.ToString() ?? "C"));
+        _rail.Controls.Add(_newSearchButton);
+        StyleRailButton(_newTreeSizeButton, "+ TREESIZE");
+        _newTreeSizeButton.Click += (s, e) => AddTab(
+            TabSessionState.TreeSize(_drive.SelectedItem?.ToString() ?? "C"));
+        _rail.Controls.Add(_newTreeSizeButton);
+        StyleRailButton(_appearanceButton, "* APPEARANCE *");
+        _appearanceButton.Click += (s, e) => ShowAppearance();
+        _rail.Controls.Add(_appearanceButton);
 
         _railStats.ForeColor = HouseTheme.Muted;
         _railStats.Font = HouseTheme.MonoFont(10f);
@@ -219,9 +217,173 @@ public sealed class MainForm : Form
         };
         _rail.Controls.Add(_updateButton);
         HouseTheme.RoundButton(_scanButton);
-        HouseTheme.RoundButton(_newTabButton);
+        HouseTheme.RoundButton(_newQuadButton);
+        HouseTheme.RoundButton(_newSearchButton);
+        HouseTheme.RoundButton(_newTreeSizeButton);
+        HouseTheme.RoundButton(_appearanceButton);
         HouseTheme.RoundButton(_updateButton);
         Controls.Add(_rail);
+    }
+
+    private static void StyleRailButton(Button button, string text)
+    {
+        button.Text = text;
+        button.Height = 38;
+        button.FlatStyle = FlatStyle.Flat;
+        button.BackColor = HouseTheme.Panel;
+        button.ForeColor = HouseTheme.Text;
+        button.Font = HouseTheme.HouseFont(17f);
+        button.FlatAppearance.BorderColor = HouseTheme.Accent;
+        button.FlatAppearance.BorderSize = 2;
+        button.Cursor = Cursors.Hand;
+    }
+
+    // One scan per drive feeds every tab type. Already-scanned
+    // drives return instantly from IndexStore.
+    private async System.Threading.Tasks.Task ScanDriveAsync(string drive)
+    {
+        _railStats.Text = "scanning " + drive + ": ...";
+        try
+        {
+            var (index, stats) = await IndexStore.ScanAsync(drive, n =>
+            {
+                if (n % 65536 == 0 && !IsDisposed)
+                    BeginInvoke(new Action(() =>
+                        _railStats.Text = "records\n" + Format.Count(n)));
+            });
+            _railStats.Text = "scan\n" + stats.ScanMs.ToString("N0") +
+                " ms\n\nrecords\n" + Format.Count(stats.RecordsRead) +
+                "\n\nfiles\n" + Format.Count(index.FileCount);
+        }
+        catch (Exception ex)
+        {
+            _railStats.Text = "SCAN FAILED\n" + ex.Message;
+        }
+    }
+
+    private void LoadTheme()
+    {
+        try
+        {
+            if (File.Exists(AppPaths.ThemePath))
+            {
+                ThemeSettings? settings = ThemeSettings.Deserialize(
+                    File.ReadAllText(AppPaths.ThemePath));
+                if (settings != null) HouseTheme.Apply(settings);
+            }
+        }
+        catch { /* plum default stands */ }
+    }
+
+    private void SaveTheme()
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.AppDir);
+            File.WriteAllText(AppPaths.ThemePath,
+                HouseTheme.Current.Serialize());
+        }
+        catch { }
+    }
+
+    private void ShowAppearance()
+    {
+        ThemeSettings before = ThemeSettings.Deserialize(
+            HouseTheme.Current.Serialize()) ?? ThemeSettings.HousePlum();
+        using var dialog = new ThemeDialog(before, ApplyThemeLive);
+        if (dialog.ShowDialog(this) == DialogResult.OK)
+        {
+            ApplyThemeLive(dialog.Result);
+            SaveTheme();
+        }
+        else
+        {
+            ApplyThemeLive(before);
+        }
+    }
+
+    // Live preview + final apply: opacity, palette, picture
+    // text on the rail title, picture background behind the
+    // shell. Existing controls recolor by walking the tree and
+    // remapping the previous palette onto the new one.
+    private void ApplyThemeLive(ThemeSettings settings)
+    {
+        var oldMap = new Dictionary<int, Color>
+        {
+            [HouseTheme.Wash.ToArgb()] = TabColors.Parse(settings.BackgroundHex),
+            [HouseTheme.Panel.ToArgb()] = TabColors.Parse(settings.PanelHex),
+            [HouseTheme.Text.ToArgb()] = TabColors.Parse(settings.ForegroundHex),
+            [HouseTheme.Accent.ToArgb()] = TabColors.Parse(settings.AccentHex),
+        };
+        HouseTheme.Apply(settings);
+        Opacity = settings.Opacity;
+        BackColor = HouseTheme.Wash;
+        _rail.BackColor = HouseTheme.Wash;
+        _tabs.BackColor = HouseTheme.Wash;
+        _splitter.BackColor = HouseTheme.Border;
+        _railTitle.ForeColor = HouseTheme.Text;
+        _railTitle.SetPicture(settings.TextPicturePath);
+        LoadBackgroundPicture(settings.BackgroundPicturePath);
+        RecolorTree(this, oldMap);
+        _tabs.Invalidate();
+        Invalidate(true);
+    }
+
+    private static void RecolorTree(Control root,
+        Dictionary<int, Color> oldMap)
+    {
+        foreach (Control c in root.Controls)
+        {
+            if (oldMap.TryGetValue(c.BackColor.ToArgb(), out Color bg))
+                c.BackColor = bg;
+            if (oldMap.TryGetValue(c.ForeColor.ToArgb(), out Color fg))
+                c.ForeColor = fg;
+            RecolorTree(c, oldMap);
+        }
+    }
+
+    private void LoadBackgroundPicture(string? path)
+    {
+        path ??= "";
+        if (string.Equals(path, _backgroundPicturePath,
+                StringComparison.OrdinalIgnoreCase)) return;
+        _backgroundPicturePath = path;
+        _backgroundPicture?.Dispose();
+        _backgroundPicture = null;
+        try
+        {
+            if (path.Length > 0 && File.Exists(path))
+            {
+                using var stream = new FileStream(path, FileMode.Open,
+                    FileAccess.Read, FileShare.ReadWrite);
+                using Image loaded = Image.FromStream(stream);
+                _backgroundPicture = new Bitmap(loaded);
+            }
+        }
+        catch { _backgroundPicture = null; }
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        base.OnPaintBackground(e);
+        if (_backgroundPicture == null) return;
+        switch (HouseTheme.Current.BackgroundFit)
+        {
+            case PictureFit.Tile:
+                using (var brush = new TextureBrush(
+                           _backgroundPicture,
+                           System.Drawing.Drawing2D.WrapMode.Tile))
+                    e.Graphics.FillRectangle(brush, ClientRectangle);
+                break;
+            case PictureFit.Center:
+                e.Graphics.DrawImage(_backgroundPicture,
+                    (Width - _backgroundPicture.Width) / 2,
+                    (Height - _backgroundPicture.Height) / 2);
+                break;
+            default:
+                e.Graphics.DrawImage(_backgroundPicture, ClientRectangle);
+                break;
+        }
     }
 
     private void LayoutShell()
@@ -248,7 +410,7 @@ public sealed class MainForm : Form
             }
             c.SetBounds(x, y, w, c.Height);
             y += c.Height + 10;
-            if (c == _newTabButton)
+            if (c == _appearanceButton)
             {
                 _updateButton.SetBounds(x, y, w, 48);
                 y += 58;
@@ -288,45 +450,170 @@ public sealed class MainForm : Form
             _stripCovers[idx].Visible = false;
     }
 
-    private ExplorerTab? CurrentTab() =>
+    private ExplorerTab? CurrentSearchTab() =>
         _tabs.SelectedTab?.Controls.OfType<ExplorerTab>().FirstOrDefault();
 
-    private ExplorerTab NewTab(string drive, string? path)
+    private string RailDrive =>
+        _drive.SelectedItem?.ToString() ?? "C";
+
+    // Create one tab of any type from session state. Quad tabs
+    // are unlimited: Penny switches between several four-pane
+    // layouts, each keeping its own pane paths.
+    private TabPage AddTab(TabSessionState state, bool select = true)
     {
-        var tab = new ExplorerTab(drive)
-        {
-            Dock = DockStyle.Fill,
-            ColorHex = TabColors.PickUnused(
+        state.Normalize();
+        if (string.IsNullOrWhiteSpace(state.ColorHex) ||
+            state.ColorHex == "#6D4C9F")
+            state.ColorHex = TabColors.PickUnused(
                 _tabs.TabPages.Cast<TabPage>()
-                    .Select(p => p.Tag as string ?? "")),
-        };
-        var page = new TabPage(tab.TabTitle)
+                    .Select(p => p.Tag as string ?? ""));
+        var page = new TabPage(state.Title)
         {
             BackColor = HouseTheme.Wash,
-            Tag = tab.ColorHex,
+            Tag = state.ColorHex,
         };
-        page.Controls.Add(tab);
-        tab.TitleChanged += title => page.Text = title;
-        tab.SelectionChanged += entry =>
+        Control content;
+        switch (state.Kind)
         {
-            if (_tabs.SelectedTab == page)
-                _details.Show(entry, null);
-        };
-        tab.OpenInNewTab += (d, p) =>
-        {
-            ExplorerTab t = NewTab(d, p);
-            _ = t.ScanAsync(s => _railStats.Text = s);
-        };
-        _tabs.TabPages.Add(page);
-        _tabs.SelectedTab = page;
-        SyncDetailsColor();
-        if (path != null)
-        {
-            _ = tab.ScanAsync(s => _railStats.Text = s)
-                .ContinueWith(_ => BeginInvoke(new Action(() =>
-                    tab.NavigateToPath(path))));
+            case TabKind.Search:
+            {
+                var tab = new ExplorerTab(state.Drive)
+                {
+                    Dock = DockStyle.Fill,
+                    ColorHex = state.ColorHex,
+                    CustomTitle = state.Title.StartsWith("SEARCH")
+                        ? "" : state.Title,
+                };
+                tab.TitleChanged += title => page.Text = title;
+                tab.SelectionChanged += entry =>
+                {
+                    if (_tabs.SelectedTab == page)
+                        _details.Show(entry, null);
+                };
+                tab.OpenInNewTab += (d, path) =>
+                {
+                    AddTab(TabSessionState.Search(d, path));
+                    _ = ScanDriveAsync(d);
+                };
+                page.Text = tab.TabTitle;
+                string path = state.Paths.Count > 0 ? state.Paths[0] : "";
+                if (path.Length > 3)
+                {
+                    _ = ScanDriveAsync(state.Drive).ContinueWith(_ =>
+                    {
+                        if (!IsDisposed)
+                            BeginInvoke(new Action(() =>
+                                tab.NavigateToPath(path)));
+                    });
+                }
+                content = tab;
+                break;
+            }
+            case TabKind.TreeSize:
+            {
+                var tab = new TreeSizeTab(state) { Dock = DockStyle.Fill };
+                tab.TitleChanged += title => page.Text = title;
+                tab.SelectionChanged += entry =>
+                {
+                    if (_tabs.SelectedTab == page)
+                        _details.Show(entry, null);
+                };
+                tab.ScanRequested += drive => _ = ScanDriveAsync(drive);
+                page.Text = tab.TabTitle;
+                content = tab;
+                break;
+            }
+            default:
+            {
+                var tab = new QuadTab(state) { Dock = DockStyle.Fill };
+                tab.TitleChanged += title => page.Text = title;
+                tab.SelectionChanged += entry =>
+                {
+                    if (_tabs.SelectedTab == page)
+                        _details.Show(entry, null);
+                };
+                page.Text = tab.TabTitle;
+                content = tab;
+                break;
+            }
         }
-        return tab;
+        page.Controls.Add(content);
+        _tabs.TabPages.Add(page);
+        if (select) _tabs.SelectedTab = page;
+        SyncDetailsColor();
+        UpdateStripCovers();
+        return page;
+    }
+
+    private TabSessionState? CapturePage(TabPage page)
+    {
+        foreach (Control c in page.Controls)
+        {
+            switch (c)
+            {
+                case QuadTab quad: return quad.CaptureState();
+                case ExplorerTab search: return search.CaptureState();
+                case TreeSizeTab tree: return tree.CaptureState();
+            }
+        }
+        return null;
+    }
+
+    private void SetPageColor(TabPage page, string hex)
+    {
+        page.Tag = hex;
+        foreach (Control c in page.Controls)
+        {
+            switch (c)
+            {
+                case QuadTab quad: quad.ColorHex = hex; break;
+                case ExplorerTab search: search.ColorHex = hex; break;
+                case TreeSizeTab tree: tree.ColorHex = hex; break;
+            }
+        }
+    }
+
+    private void RenameTab(TabPage page)
+    {
+        using var dialog = new Form
+        {
+            Text = "Rename tab",
+            Size = new Size(420, 170),
+            StartPosition = FormStartPosition.CenterParent,
+            BackColor = HouseTheme.Wash,
+            ForeColor = HouseTheme.Text,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MinimizeBox = false,
+            MaximizeBox = false,
+        };
+        var box = new TextBox { Text = page.Text };
+        HouseTheme.StyleTextBox(box, 17f);
+        box.SetBounds(16, 20, 372, 36);
+        var ok = HouseTheme.FlatButton("RENAME", 16f);
+        ok.SetBounds(16, 72, 180, 40);
+        ok.DialogResult = DialogResult.OK;
+        var cancel = HouseTheme.FlatButton("CANCEL", 16f);
+        cancel.SetBounds(208, 72, 180, 40);
+        cancel.DialogResult = DialogResult.Cancel;
+        dialog.Controls.Add(box);
+        dialog.Controls.Add(ok);
+        dialog.Controls.Add(cancel);
+        dialog.AcceptButton = ok;
+        dialog.CancelButton = cancel;
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        string title = box.Text.Trim();
+        if (title.Length == 0) return;
+        page.Text = title;
+        foreach (Control c in page.Controls)
+        {
+            switch (c)
+            {
+                case QuadTab quad: quad.CustomTitle = title; break;
+                case ExplorerTab search: search.CustomTitle = title; break;
+                case TreeSizeTab tree: tree.CustomTitle = title; break;
+            }
+        }
+        SaveState();
     }
 
     private void CloseTab(TabPage page)
@@ -334,7 +621,8 @@ public sealed class MainForm : Form
         _tabs.TabPages.Remove(page);
         page.Dispose();
         if (_tabs.TabPages.Count == 0)
-            NewTab(_drive.SelectedItem?.ToString() ?? "C", null);
+            AddTab(TabSessionState.Quad(RailDrive));
+        UpdateStripCovers();
     }
 
     // LRP Tabs_DrawItem transplant: selected full color, unselected
@@ -369,7 +657,7 @@ public sealed class MainForm : Form
             if (e.Button == MouseButtons.Left)
             {
                 _tabs.SelectedIndex = i;
-                CurrentTab()?.FocusSearch();
+                CurrentSearchTab()?.FocusSearch();
             }
             else if (e.Button == MouseButtons.Middle)
             {
@@ -390,8 +678,13 @@ public sealed class MainForm : Form
             BackColor = HouseTheme.Wash,
             ForeColor = HouseTheme.Text,
         };
-        menu.Items.Add("New Tab", null, (s, e) =>
-            NewTab(_drive.SelectedItem?.ToString() ?? "C", null));
+        menu.Items.Add("New Quad Tab", null, (s, e) =>
+            AddTab(TabSessionState.Quad(RailDrive)));
+        menu.Items.Add("New Search Tab", null, (s, e) =>
+            AddTab(TabSessionState.Search(RailDrive)));
+        menu.Items.Add("New TreeSize Tab", null, (s, e) =>
+            AddTab(TabSessionState.TreeSize(RailDrive)));
+        menu.Items.Add("Rename Tab", null, (s, e) => RenameTab(page));
         menu.Items.Add("Close Tab", null, (s, e) => CloseTab(page));
         menu.Items.Add(new ToolStripSeparator());
         foreach (var (name, hex) in TabColors.Palette)
@@ -404,9 +697,7 @@ public sealed class MainForm : Form
             string captured = hex;
             item.Click += (s, e) =>
             {
-                page.Tag = captured;
-                var tab = page.Controls.OfType<ExplorerTab>().FirstOrDefault();
-                if (tab != null) tab.ColorHex = captured;
+                SetPageColor(page, captured);
                 _tabs.Invalidate();
                 SyncDetailsColor();
             };
@@ -424,9 +715,25 @@ public sealed class MainForm : Form
 
     private void MainForm_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Control && e.KeyCode == Keys.T)
+        if (e.Control && e.Shift && e.KeyCode == Keys.T)
         {
-            NewTab(_drive.SelectedItem?.ToString() ?? "C", null);
+            AddTab(TabSessionState.TreeSize(RailDrive));
+            e.Handled = true;
+        }
+        else if (e.Control && e.KeyCode == Keys.T)
+        {
+            // Ctrl+T: another four-pane tab. Ctrl+Shift+S: search.
+            AddTab(TabSessionState.Quad(RailDrive));
+            e.Handled = true;
+        }
+        else if (e.Control && e.Shift && e.KeyCode == Keys.S)
+        {
+            AddTab(TabSessionState.Search(RailDrive));
+            e.Handled = true;
+        }
+        else if (e.KeyCode == Keys.F2 && _tabs.SelectedTab != null)
+        {
+            RenameTab(_tabs.SelectedTab);
             e.Handled = true;
         }
         else if (e.Control && e.KeyCode == Keys.W && _tabs.SelectedTab != null)
@@ -436,7 +743,7 @@ public sealed class MainForm : Form
         }
         else if (e.Control && e.KeyCode == Keys.F)
         {
-            CurrentTab()?.FocusSearch();
+            CurrentSearchTab()?.FocusSearch();
             e.Handled = true;
         }
         else if (e.KeyCode == Keys.Escape)
@@ -449,20 +756,17 @@ public sealed class MainForm : Form
     {
         try
         {
-            var states = new List<TabState>();
+            var session = new SessionState
+            {
+                SelectedIndex = Math.Max(0, _tabs.SelectedIndex),
+            };
             foreach (TabPage page in _tabs.TabPages)
             {
-                var tab = page.Controls.OfType<ExplorerTab>().FirstOrDefault();
-                if (tab == null) continue;
-                states.Add(new TabState
-                {
-                    Drive = tab.Drive,
-                    Path = tab.CurrentPath,
-                    ColorHex = tab.ColorHex,
-                });
+                TabSessionState? state = CapturePage(page);
+                if (state != null) session.Tabs.Add(state);
             }
             Directory.CreateDirectory(AppPaths.AppDir);
-            File.WriteAllText(StatePath, JsonSerializer.Serialize(states));
+            File.WriteAllText(StatePath, session.Serialize());
         }
         catch { /* state is convenience, never a crash */ }
     }
@@ -488,31 +792,22 @@ public sealed class MainForm : Form
 
     private void RestoreTabs()
     {
+        SessionState? session = null;
         try
         {
             if (File.Exists(StatePath))
-            {
-                var states = JsonSerializer.Deserialize<List<TabState>>(
+                session = SessionState.Deserialize(
                     File.ReadAllText(StatePath));
-                if (states != null && states.Count > 0)
-                {
-                    for (int i = 0; i < states.Count; i++)
-                    {
-                        TabState s = states[i];
-                        ExplorerTab tab = NewTab(s.Drive,
-                            s.Path.Length > 3 ? s.Path : null);
-                        tab.ColorHex = TabColors.Normalize(s.ColorHex, i);
-                        if (_tabs.SelectedTab != null)
-                            _tabs.SelectedTab.Tag = tab.ColorHex;
-                    }
-                    _tabs.SelectedIndex = 0;
-                    SyncDetailsColor();
-                    return;
-                }
-            }
         }
         catch { }
-        NewTab("C", null);
+        // First run (or unreadable state): Penny default trio,
+        // Quad + Search + TreeSize, quad selected.
+        session ??= SessionState.Default(RailDrive);
+        foreach (TabSessionState state in session.Tabs)
+            AddTab(state, select: false);
+        _tabs.SelectedIndex = Math.Clamp(session.SelectedIndex, 0,
+            _tabs.TabPages.Count - 1);
+        SyncDetailsColor();
     }
 }
 

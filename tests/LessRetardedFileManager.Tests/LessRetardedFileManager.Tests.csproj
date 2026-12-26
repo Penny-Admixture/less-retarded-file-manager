@@ -9,5 +9,8 @@
   <ItemGroup>
     <Compile Include="..\..\src\LessRetardedFileManager\Model.cs" Link="Model.cs" />
     <Compile Include="..\..\src\LessRetardedFileManager\Mft.cs" Link="Mft.cs" />
+    <Compile Include="..\..\src\LessRetardedFileManager\Session.cs" Link="Session.cs" />
+    <Compile Include="..\..\src\LessRetardedFileManager\IndexStore.cs" Link="IndexStore.cs" />
+    <Compile Include="..\..\src\LessRetardedFileManager\Theme.cs" Link="Theme.cs" />
   </ItemGroup>
 </Project>

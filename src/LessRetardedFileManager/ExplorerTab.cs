@@ -14,12 +14,12 @@ namespace LessRetardedFileManager;
 // navigation never touches the disk.
 public sealed class ExplorerTab : UserControl
 {
-    // Indexes are shared across tabs: scan C once, every tab is instant.
-    private static readonly Dictionary<string, (SearchIndex, ScanStats)> Cache =
-        new Dictionary<string, (SearchIndex, ScanStats)>();
+    // Indexes are shared across every tab type via IndexStore:
+    // scan C once, quad/search/treesize are all instant.
 
     public string Drive { get; private set; } = "C";
     public string ColorHex { get; set; } = "#6D4C9F";
+    public string CustomTitle { get; set; } = "";
     public event Action<Entry?>? SelectionChanged;
     public event Action<string>? TitleChanged;
 
@@ -53,10 +53,13 @@ public sealed class ExplorerTab : UserControl
         BackColor = HouseTheme.Wash;
         Build();
         Resize += (s, e) => LayoutTab();
-        if (Cache.TryGetValue(Drive, out var cached))
+        IndexStore.IndexReady += OnIndexReady;
+        Disposed += (s, e) => IndexStore.IndexReady -= OnIndexReady;
+        if (IndexStore.TryGet(Drive, out SearchIndex? cached, out ScanStats? stats)
+            && cached != null && stats != null)
         {
-            _index = cached.Item1;
-            ShowStats(cached.Item2);
+            _index = cached;
+            ShowStats(stats);
             if (_index.Root != null) Navigate(_index.Root, push: false);
         }
         else
@@ -68,9 +71,40 @@ public sealed class ExplorerTab : UserControl
     }
 
     public string TabTitle =>
-        _folder != null && _folder.ParentId >= 0
-            ? Drive + ": " + _folder.Name
-            : Drive + ":\\";
+        !string.IsNullOrWhiteSpace(CustomTitle) ? CustomTitle
+        : _folder != null && _folder.ParentId >= 0
+            ? "SEARCH " + Drive + ": " + _folder.Name
+            : "SEARCH " + Drive + ":\\";
+
+    public TabSessionState CaptureState()
+    {
+        TabSessionState state = TabSessionState.Search(
+            Drive, CurrentPath, Query);
+        state.Title = TabTitle;
+        state.ColorHex = ColorHex;
+        return state;
+    }
+
+    private void OnIndexReady(string drive)
+    {
+        if (!string.Equals(drive, Drive, StringComparison.OrdinalIgnoreCase))
+            return;
+        if (IsDisposed) return;
+        void Apply()
+        {
+            if (IndexStore.TryGet(Drive, out SearchIndex? index,
+                    out ScanStats? stats) && index != null && stats != null
+                && _index == null)
+            {
+                _index = index;
+                ShowStats(stats);
+                if (_index.Root != null && _folder == null)
+                    Navigate(_index.Root, push: false);
+            }
+        }
+        if (InvokeRequired) BeginInvoke(new Action(Apply));
+        else Apply();
+    }
 
     public string CurrentPath => _folder?.Path ?? Drive + ":\\";
     public string Query => _search.Text;
@@ -293,35 +327,36 @@ public sealed class ExplorerTab : UserControl
     public async Task ScanAsync(Action<string> railStats)
     {
         if (_scanning) return;
-        if (Cache.TryGetValue(Drive, out var cached))
+        if (IndexStore.TryGet(Drive, out SearchIndex? cached,
+                out ScanStats? cachedStats) && cached != null &&
+            cachedStats != null)
         {
-            _index = cached.Item1;
-            ShowStats(cached.Item2);
-            if (_index.Root != null) Navigate(_index.Root, push: false);
+            _index = cached;
+            ShowStats(cachedStats);
+            if (_index.Root != null && _folder == null)
+                Navigate(_index.Root, push: false);
             return;
         }
         _scanning = true;
         _headline.Text = "READING THE MASTER FILE TABLE...";
         _stats.Text = "No folder walking. One raw read of the index " +
                       "NTFS already wrote.";
-        var scanner = new MftScanner();
         try
         {
-            SearchIndex index = await Task.Run(() =>
-                scanner.Scan(Drive, n =>
-                {
-                    if (n % 65536 == 0)
-                        BeginInvoke(new Action(() =>
-                            railStats("records\n" + Format.Count(n))));
-                }));
+            var (index, stats) = await IndexStore.ScanAsync(Drive, n =>
+            {
+                if (n % 65536 == 0 && !IsDisposed)
+                    BeginInvoke(new Action(() =>
+                        railStats("records\n" + Format.Count(n))));
+            });
             _index = index;
-            Cache[Drive] = (index, scanner.Stats);
-            ShowStats(scanner.Stats);
-            railStats("scan\n" + scanner.Stats.ScanMs.ToString("N0") +
+            ShowStats(stats);
+            railStats("scan\n" + stats.ScanMs.ToString("N0") +
                       " ms\n\nrecords\n" +
-                      Format.Count(scanner.Stats.RecordsRead) +
+                      Format.Count(stats.RecordsRead) +
                       "\n\nfiles\n" + Format.Count(index.FileCount));
-            if (index.Root != null) Navigate(index.Root, push: false);
+            if (index.Root != null && _folder == null)
+                Navigate(index.Root, push: false);
             _search.Focus();
         }
         catch (Exception ex)

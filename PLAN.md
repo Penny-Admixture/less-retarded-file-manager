@@ -13,3 +13,16 @@ publish script. Admin carve-out declared in README.
 
 Later, only if Penny asks: USN journal live updates, content
 search, duplicate finder, delete to recycle bin.
+
+Build 5 / v0.2.0 (Penny 2026-12-26 02:35 EST): tab types.
+Default session = Quad (Q-DIR four-pane) + Search + TreeSize.
+Multiple Quad tabs, rename/close, session restore. All tabs
+share one MFT index per drive via IndexStore, no rescan per
+tab. TreeSize tab folds in treesize app: whole-drive default,
+largest files top 500, treemap, file-types breakdown.
+Drag between quad panes copies (never moves/deletes).
+
+Appearance (Penny 2026-12-26 02:37 EST): clipboard/notes house
+style, transparency slider/presets, color first-class,
+picture-mapped text and background, live preview, plum
+default, theme.json persisted, protan contrast warning.

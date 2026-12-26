@@ -25,6 +25,12 @@ internal static class Program
         TestSearchFilterSort();
         TestOrphanAndCycle();
         TestAdsAndSparse();
+        TestDefaultSession();
+        TestMultipleQuadsRestore();
+        TestLegacyStateMigration();
+        TestSharedIndexScanOnce();
+        TestFileTypeBreakdown();
+        TestThemePersistence();
         Console.WriteLine(_failures == 0 ? "ALL PASS" : _failures + " FAILURES");
         return _failures == 0 ? 0 : 1;
     }
@@ -253,5 +259,135 @@ internal static class Program
         Check(e.Allocated == 1_000_000 + 4096, "ads allocated summed");
         Check(e.Streams.Contains("Zone.Identifier"), "ads listed on entry");
         Check(e.Sparse, "sparse carried to entry");
+    }
+
+    private static void TestDefaultSession()
+    {
+        SessionState d = SessionState.Default("C");
+        Check(d.Tabs.Count == 3, "default session three tabs");
+        Check(d.Tabs[0].Kind == TabKind.Quad, "default first quad");
+        Check(d.Tabs[1].Kind == TabKind.Search, "default second search");
+        Check(d.Tabs[2].Kind == TabKind.TreeSize, "default third treesize");
+        Check(d.Tabs[0].Paths.Count == 4, "default quad four panes");
+        Check(d.SelectedIndex == 0, "default quad selected");
+    }
+
+    private static void TestMultipleQuadsRestore()
+    {
+        var session = new SessionState { SelectedIndex = 3 };
+        session.Tabs.Add(TabSessionState.Quad("C",
+            new[] { "C:\\Users", "D:\\music", "C:\\", "F:\\caches" }));
+        session.Tabs[0].Title = "WORK QUAD";
+        session.Tabs.Add(TabSessionState.Search("C", "C:\\Users", "mp4"));
+        session.Tabs.Add(TabSessionState.TreeSize("C"));
+        session.Tabs.Add(TabSessionState.Quad("D",
+            new[] { "D:\\a", "D:\\b" }));
+        session.Tabs[3].Title = "SECOND QUAD";
+        string json = session.Serialize();
+        SessionState? back = SessionState.Deserialize(json);
+        Check(back != null, "session roundtrip parses");
+        Check(back!.Tabs.Count == 4, "session roundtrip four tabs");
+        Check(back.Tabs.Count(t => t.Kind == TabKind.Quad) == 2,
+            "multiple quad tabs survive");
+        Check(back.Tabs[0].Title == "WORK QUAD", "renamed quad title");
+        Check(back.Tabs[0].Paths[1] == "D:\\music", "quad pane path kept");
+        Check(back.Tabs[3].Paths.Count == 4, "short quad padded to four");
+        Check(back.Tabs[1].Query == "mp4", "search query kept");
+        Check(back.SelectedIndex == 3, "selected tab kept");
+        Check(SessionState.Deserialize("not json") == null,
+            "garbage state rejected");
+        Check(SessionState.Deserialize("") == null, "empty state rejected");
+    }
+
+    private static void TestLegacyStateMigration()
+    {
+        string legacy = "[{\"Drive\":\"C\",\"Path\":\"C:\\\\Users\"," +
+            "\"ColorHex\":\"#6D4C9F\"}]";
+        SessionState? back = SessionState.Deserialize(legacy);
+        Check(back != null && back.Tabs.Count == 3,
+            "legacy state becomes trio");
+        Check(back!.Tabs[0].Kind == TabKind.Quad, "legacy quad prepended");
+        Check(back.Tabs[1].Kind == TabKind.Search, "legacy tab is search");
+        Check(back.Tabs[1].Paths[0] == "C:\\Users", "legacy path kept");
+        Check(back.Tabs[2].Kind == TabKind.TreeSize,
+            "legacy treesize appended");
+    }
+
+    private static void TestSharedIndexScanOnce()
+    {
+        IndexStore.ClearForTests();
+        int scans = 0;
+        IndexStore.ScannerOverride = (drive, progress) =>
+        {
+            scans++;
+            var index = new SearchIndex { Drive = drive };
+            return (index, new ScanStats { Drive = drive });
+        };
+        var first = IndexStore.ScanAsync("C").GetAwaiter().GetResult();
+        var second = IndexStore.ScanAsync("c").GetAwaiter().GetResult();
+        var third = IndexStore.ScanAsync("C:\\").GetAwaiter().GetResult();
+        Check(scans == 1, "shared index scans once per drive");
+        Check(object.ReferenceEquals(first.Index, second.Index) &&
+              object.ReferenceEquals(first.Index, third.Index),
+            "every tab gets same index instance");
+        Check(IndexStore.TryGet("C", out SearchIndex? got, out _) &&
+              object.ReferenceEquals(got, first.Index),
+            "index store tryget shared");
+        IndexStore.ClearForTests();
+    }
+
+    private static void TestFileTypeBreakdown()
+    {
+        var index = new SearchIndex { Drive = "C" };
+        index.Entries.Add(new Entry { Name = "a.mp4", Allocated = 300, Logical = 300 });
+        index.Entries.Add(new Entry { Name = "b.mp4", Allocated = 200, Logical = 200 });
+        index.Entries.Add(new Entry { Name = "c.wav", Allocated = 100, Logical = 100 });
+        index.Entries.Add(new Entry { Name = "folder", IsDirectory = true, Allocated = 999 });
+        var types = IndexAnalytics.FileTypes(index);
+        Check(types.Count == 2, "file types grouped");
+        Check(types[0].Extension == "mp4" && types[0].Count == 2 &&
+              types[0].Allocated == 500, "file types biggest first");
+    }
+
+    private static void TestThemePersistence()
+    {
+        ThemeSettings plum = ThemeSettings.HousePlum();
+        Check(plum.Opacity == 0.88, "theme plum opacity default");
+        Check(plum.ContrastWarning() == null, "theme plum contrast ok");
+        var custom = new ThemeSettings
+        {
+            Opacity = 0.70,
+            ForegroundHex = "#ffffff",
+            BackgroundHex = "101010",
+            PanelHex = "#202020",
+            AccentHex = "#A58FD0",
+            TextPicturePath = "C:\\pics\\trippy.png",
+            BackgroundPicturePath = "C:\\pics\\bg.jpg",
+            BackgroundFit = PictureFit.Tile,
+        };
+        ThemeSettings? back = ThemeSettings.Deserialize(custom.Serialize());
+        Check(back != null && back.Opacity == 0.70, "theme opacity kept");
+        Check(back!.ForegroundHex == "#FFFFFF", "theme hex normalized");
+        Check(back.BackgroundHex == "#101010", "theme bg hex repaired");
+        Check(back.TextPicturePath.EndsWith("trippy.png"),
+            "theme text picture kept");
+        Check(back.BackgroundPicturePath.EndsWith("bg.jpg"),
+            "theme bg picture kept");
+        Check(back.BackgroundFit == PictureFit.Tile, "theme fit kept");
+        var wild = new ThemeSettings { Opacity = 5.0, ForegroundHex = "junk" };
+        wild.Normalize();
+        Check(wild.Opacity == 1.0, "theme opacity clamped");
+        Check(wild.ForegroundHex == "#E8DFF2", "theme bad hex falls back");
+        var low = new ThemeSettings
+        {
+            ForegroundHex = "#3A0A2A",
+            BackgroundHex = "#050505",
+        };
+        Check(low.ContrastWarning() != null,
+            "theme deep purple on black warns");
+        Check(ThemeSettings.ContrastRatio("#FFFFFF", "#000000") > 20,
+            "theme contrast ratio sane");
+        Check(ThemeSettings.Deserialize("nope") == null,
+            "theme garbage rejected");
     }
 }

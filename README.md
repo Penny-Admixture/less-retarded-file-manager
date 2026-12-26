@@ -23,9 +23,42 @@ Runs as administrator on purpose: raw volume access needs it.
 Read-only. There is no delete button in v1 and that is deliberate.
 
 Pick a drive, hit SCAN, watch the whole drive index land in
-seconds, then search any filename instantly. Click treemap
-tiles to drill into folders. Double-click a result to open its
-containing folder.
+seconds. One scan feeds every tab; no tab rescans.
+
+Tabs (Build 5, Penny 2026-12-26). Opens with three: QUAD,
+SEARCH, TREESIZE.
+
+- QUAD: Q-DIR style four panes, each own path, history, and
+  selection. Drag files between panes to copy (never move,
+  never delete). Make as many Quad tabs as you want with
+  + QUAD or Ctrl+T and switch between layouts.
+- SEARCH: instant filename search over the whole drive,
+  filters, top files/folders, size map. + SEARCH or
+  Ctrl+Shift+S.
+- TREESIZE: disk usage on the same index. Whole drive by
+  default, treemap top-left, clicked folder top-right,
+  largest files top 500, biggest folders, file-types
+  breakdown below. + TREESIZE or Ctrl+Shift+T.
+
+Right-click a tab to rename (or F2), close, recolor, or make
+another tab. Tabs, pane paths, and titles restore on restart
+and survive U updates. Before the first scan, quad panes list
+real folders live; after SCAN they list from RAM with folder
+size rollups.
+
+## Appearance
+
+APPEARANCE button on the rail, immutable-clipboard / Penny
+Marie Notes house style: transparency slider with presets
+(Clipboard ghost 70%, house plum 88%, solid), full color
+picking for text, background, panels, and accent, and
+picture-mapped text plus picture-mapped background (stretch,
+tile, or center), all with live preview on the real window.
+Cancel restores the previous theme exactly. House plum is
+the default and one click away. Settings persist in
+%LOCALAPPDATA%\LessRetardedFileManager\theme.json and survive
+U updates. Low-contrast picks warn (protan rule) but still
+apply if Penny wants them.
 
 ## Install (Elliott, no build environment)
 

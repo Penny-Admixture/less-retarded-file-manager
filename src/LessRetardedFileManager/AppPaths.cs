@@ -14,4 +14,6 @@ public static class AppPaths
     public static string LogsDir(string appDir) => Path.Combine(appDir, "logs");
 
     public static string StatePath => Path.Combine(AppDir, "state.json");
+
+    public static string ThemePath => Path.Combine(AppDir, "theme.json");
 }
