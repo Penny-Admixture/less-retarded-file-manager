@@ -69,3 +69,9 @@ per drive in headline/stats/top bar. TreeSize ALL: synthetic
 all-drives root (drive roots as children), merged largest
 500/folders/file-types, up from a drive root returns to whole
 computer. Quad panes remain per-drive (ALL quad -> C).
+
+Build 9 / v0.6.0 (Penny 2026-12-26 03:19 EST): taskbar icon
+replaced, old/default icon read as trypophobia/weeping sores.
+New cute plum folder with pale pink heart, no holes/dots/
+clusters, multi-size ICO 16-256px via ApplicationIcon.
+Artwork only, icon pipeline unchanged.

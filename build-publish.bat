@@ -7,6 +7,7 @@ if exist src\LessRetardedFileManager\fonts\BigShouldersStencilDisplay-Regular.tt
 certutil -decode src\LessRetardedFileManager\fonts\BigShouldersStencilDisplay-Light.ttf.b64 src\LessRetardedFileManager\fonts\BigShouldersStencilDisplay-Light.ttf >nul
 certutil -decode src\LessRetardedFileManager\fonts\BigShouldersStencilDisplay-Regular.ttf.b64 src\LessRetardedFileManager\fonts\BigShouldersStencilDisplay-Regular.ttf >nul
 :FONTOK
+certutil -decode src\LessRetardedFileManager\app.ico.b64 src\LessRetardedFileManager\app.ico >nul
 dotnet publish src\LessRetardedFileManager\LessRetardedFileManager.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
 if errorlevel 1 goto FAILED
 echo Published to publish\LessRetardedFileManager.exe

@@ -27,7 +27,7 @@ namespace LessRetardedFileManager;
 // drive option for search and treesize.
 public sealed class MainForm : Form
 {
-    public const string BuildLabel = "Build 8";
+    public const string BuildLabel = "Build 9";
     public static string WindowTitle =>
         "Less Retarded File Manager v" + BinaryUpdate.CurrentVersion +
         " " + BuildLabel;
@@ -59,6 +59,14 @@ public sealed class MainForm : Form
     public MainForm()
     {
         Text = WindowTitle;
+        try
+        {
+            using Stream? s = GetType().Assembly
+                .GetManifestResourceStream(
+                    "LessRetardedFileManager.app.ico");
+            if (s != null) Icon = new Icon(s);
+        }
+        catch { }
         StartPosition = FormStartPosition.CenterScreen;
         Size = new Size(1520, 900);
         MinimumSize = new Size(1120, 640);
