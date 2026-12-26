@@ -40,6 +40,7 @@ internal static class Program
         TestCacheLoadDifferential();
         TestCacheWrapFallbackRescan();
         TestShellLayoutBuild7();
+        TestJumpTargets();
         Console.WriteLine(_failures == 0 ? "ALL PASS" : _failures + " FAILURES");
         return _failures == 0 ? 0 : 1;
     }
@@ -722,5 +723,30 @@ internal static class Program
             ShellLayout.ComputeTopItems(900);
         Check(narrow.TinyU.X >= narrow.Appearance.Right,
             "build7 tiny U never overlaps buttons");
+    }
+
+    private static void TestJumpTargets()
+    {
+        Check(JumpTargets.ShowForDrive("C"), "jump shown on C");
+        Check(JumpTargets.ShowForDrive("c"), "jump shown on c");
+        Check(!JumpTargets.ShowForDrive("D"),
+            "jump hidden on D");
+        Check(JumpTargets.ShowForPath(
+            "C:\\Users\\llm_development"),
+            "jump shown C path");
+        Check(!JumpTargets.ShowForPath("D:\\stuff"),
+            "jump hidden D path");
+        Check(!JumpTargets.ShowForPath(null),
+            "jump hidden null path");
+        Check(JumpTargets.ProjectsPath ==
+              "C:\\Users\\llm_development",
+            "jump projects path");
+        Check(JumpTargets.DesktopPath(
+                  "C:\\Users\\llm_development\\Desktop") ==
+              "C:\\Users\\llm_development\\Desktop",
+            "jump desktop special folder");
+        Check(JumpTargets.DesktopPath("") ==
+              "C:\\Users\\llm_development\\Desktop",
+            "jump desktop fallback");
     }
 }

@@ -22,6 +22,10 @@ public sealed class PaneControl : UserControl
     public event Action<Entry?>? SelectionChanged;
     public event Action<PaneControl>? PathChanged;
 
+    private readonly Button _desktop =
+        HouseTheme.FlatButton("DESKTOP", 11f);
+    private readonly Button _projects =
+        HouseTheme.FlatButton("PROJECTS", 11f);
     private readonly Button _back = HouseTheme.FlatButton("<", 14f);
     private readonly Button _up = HouseTheme.FlatButton("UP", 13f);
     private readonly TextBox _pathBox = new TextBox();
@@ -79,6 +83,15 @@ public sealed class PaneControl : UserControl
 
     private void Build()
     {
+        // Jump buttons (experiment): history-preserving, so
+        // back returns to where the pane was.
+        _desktop.Click += (s, e) => Navigate(
+            JumpTargets.DesktopPath(Environment.GetFolderPath(
+                Environment.SpecialFolder.Desktop)), push: true);
+        _projects.Click += (s, e) => Navigate(
+            JumpTargets.ProjectsPath, push: true);
+        Controls.Add(_desktop);
+        Controls.Add(_projects);
         _back.Click += (s, e) =>
         {
             if (_backStack.Count > 0) Navigate(_backStack.Pop(), push: false);
@@ -192,9 +205,21 @@ public sealed class PaneControl : UserControl
     {
         int pad = 6;
         int w = Math.Max(120, Width - pad * 2);
-        _back.SetBounds(pad, pad, 34, 28);
-        _up.SetBounds(pad + 38, pad, 46, 28);
-        _pathBox.SetBounds(pad + 88, pad, Math.Max(60, w - 88), 28);
+        // DESKTOP/PROJECTS only on C panes; path box shortens
+        // to make room, full width again on non-C panes.
+        bool jumps = JumpTargets.ShowForPath(CurrentPath);
+        _desktop.Visible = jumps;
+        _projects.Visible = jumps;
+        int x = pad;
+        if (jumps)
+        {
+            _desktop.SetBounds(x, pad, 78, 28); x += 82;
+            _projects.SetBounds(x, pad, 88, 28); x += 92;
+        }
+        _back.SetBounds(x, pad, 34, 28); x += 38;
+        _up.SetBounds(x, pad, 46, 28); x += 50;
+        _pathBox.SetBounds(x, pad,
+            Math.Max(60, pad + w - x), 28);
         _list.SetBounds(pad, pad + 34, w, Math.Max(60, Height - pad * 2 - 58));
         _status.SetBounds(pad, Height - pad - 20, w, 20);
         if (_list.Columns.Count >= 3)
@@ -220,6 +245,7 @@ public sealed class PaneControl : UserControl
             ? path.Substring(0, 1) : Drive;
         Drive = IndexStore.NormalizeDrive(drive);
         _pathBox.Text = CurrentPath;
+        LayoutPane();
         RefreshList();
         PathChanged?.Invoke(this);
     }

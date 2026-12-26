@@ -94,3 +94,25 @@ public static class ShellLayout
     public static bool StatsVisible(int barW) =>
         ComputeTopItems(barW).Stats.W > 60;
 }
+
+// Quad pane jump buttons (Penny 2026-12-26 03:12 EST,
+// experiment): DESKTOP and PROJECTS one-click jumps, shown
+// only on C-drive panes, never on non-C panes.
+public static class JumpTargets
+{
+    public const string ProjectsPath =
+        "C:\\Users\\llm_development";
+
+    public static bool ShowForDrive(string? drive) =>
+        string.Equals(drive, "C",
+            StringComparison.OrdinalIgnoreCase);
+
+    public static bool ShowForPath(string? path) =>
+        path != null && path.Length >= 2 && path[1] == ':' &&
+        ShowForDrive(path.Substring(0, 1));
+
+    public static string DesktopPath(string? specialFolder) =>
+        string.IsNullOrWhiteSpace(specialFolder)
+            ? "C:\\Users\\llm_development\\Desktop"
+            : specialFolder;
+}

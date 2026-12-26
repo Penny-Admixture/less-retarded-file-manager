@@ -47,3 +47,7 @@ the tabs: title, drive, scan/refresh, +QUAD/+SEARCH/
 Tabs start at the far left, details below the top bar.
 Update is the house tiny U in the upper right corner like
 the other apps, big UPDATE button removed.
+Jump buttons (Penny 2026-12-26 03:12 EST, experiment):
+DESKTOP + PROJECTS (C:\Users\llm_development) in each quad
+pane left of back/up, path box shortens, C panes only,
+never non-C, history preserved so back returns.
